@@ -3,7 +3,7 @@ title: "📚 Guia inicial para Agências | TikTok Shop"
 id: 6125961871787796
 category: "MCN/CAP"
 url: "https://seller-br.tiktok.com/university/essay?knowledge_id=6125961871787796"
-update_time: "2026-11-26"
+update_time: "2026-11-30"
 keywords: "guia,agências"
 ---
 ![image.png](https://p16-oec-university-sign-sg.ibyteimg.com/tos-alisg-i-nk3i2mqmvs-sg/ee504a9a5709457db4353c91bd5d6ed6~tplv-nk3i2mqmvs-image.png?lk3s=5d1a069b&x-expires=2109861965&x-signature=F8PKi9EqZU4CQ0BUzLijlsUr29U%3D)
@@ -26,7 +26,7 @@ Os conteúdos estão organizados em **estágios** que acompanham a evolução na
 
 **[Básico]**
 
-* **2.1 — Como a sua agência ganha dinheiro?** *Link em breve! ⏳*
+* **2.1 —** [**Como a sua agência ganha dinheiro?**](https://seller-br.tiktok.com/university/essay?knowledge_id=1582341551458054 "https://seller-br.tiktok.com/university/essay?knowledge_id=1582341551458054")
 * **2.2 — Conquistando o primeiro "sim": como encontrar e vincular creators** *Link em breve! ⏳*
 * **2.3 — Por que um creator vai escolher a SUA agência?** *Link em breve! ⏳*
 * **2.4 — Produtos e amostras: escolha vencedores e garanta um bom vídeo** *Link em breve! ⏳*

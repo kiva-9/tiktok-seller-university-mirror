@@ -3,7 +3,7 @@ title: "Visão geral do serviço Bulky 3PL"
 id: 8355657758312212
 category: "Serviço de compras"
 url: "https://seller-br.tiktok.com/university/essay?knowledge_id=8355657758312212"
-update_time: "2026-11-23"
+update_time: "2026-11-30"
 keywords: ""
 ---
 ## 1. Volumosos 3PL em comparação com o serviço padrão
@@ -135,6 +135,7 @@ Antes de processar pedidos, confirme com seu fornecedor de ERP/ISV o mapeamento 
 | **ERP/ISV** | **Link das instruções** |
 | Anymarket | [TikTok Shop: logística de pesados com o ANYMARKET](https://suporte.anymarket.com.br/hc/pt-br/articles/56790488739347-TikTok-Shop-logística-de-pesados-com-o-ANYMARKET "https://suporte.anymarket.com.br/hc/pt-br/articles/56790488739347-TikTok-Shop-logística-de-pesados-com-o-ANYMARKET") |
 | Mabang | [https://ai-help.mabangerp.com/zh/9980](https://ai-help.mabangerp.com/zh/9980 "https://ai-help.mabangerp.com/zh/9980") |
+| Upseller | [https://www.upseller.com/zh-CN/help-doc-article-3556](https://www.upseller.com/zh-CN/help-doc-article-3556 "https://www.upseller.com/zh-CN/help-doc-article-3556") |
 | Outros | Entre em contato com seu fornecedor de ERP para obter as instruções. |
 
 ### 7.4 Cadastre produtos e processe pedidos
