@@ -3,7 +3,7 @@ title: "Lance ao Vivo para criadores"
 id: 7981671100417798
 category: "Operação de transmissão ao vivo"
 url: "https://seller-br.tiktok.com/university/essay?knowledge_id=7981671100417798"
-update_time: "2026-11-26"
+update_time: "2026-12-02"
 keywords: "Criadores"
 ---
 ## O que é o Lance ao Vivo para criadores?
@@ -36,7 +36,7 @@ O Lance ao Vivo transforma as compras em LIVE em uma experiência interativa e e
 
 |  |  |
 | --- | --- |
-| 2. Receber convites para colaboração   * Acesse a seção "Convites para Collab" e procure os convites marcados como "Lance ao Vivo". Esse selo indica que o produto só pode ser promovido por meio de um Lance ao Vivo, e não como um produto com preço fixo.   + Clique no convite para ver o lance inicial, a comissão de lance e o estoque por SKU de cada produto e, em seguida, adicione-o à sua vitrine. * Se você também recebeu um convite de colaboração regular para o mesmo produto do mesmo vendedor, também poderá promover esse produto como um item de preço fixo. | image |
+| Receber convites para colaboração   * Acesse a seção "Convites para Collab" e procure os convites marcados como "Lance ao Vivo". Esse selo indica que o produto só pode ser promovido por meio de um Lance ao Vivo, e não como um produto com preço fixo.   + Clique no convite para ver o lance inicial, a comissão de lance e o estoque por SKU de cada produto e, em seguida, adicione-o à sua vitrine. * Se você também recebeu um convite de colaboração regular para o mesmo produto do mesmo vendedor, também poderá promover esse produto como um item de preço fixo. | image |
 
 ### Etapa 2: solicite uma amostra grátis
 
