@@ -3,7 +3,7 @@ title: "📚 Guia inicial para Criadores | TikTok Shop"
 id: 3816132085057300
 category: "MCN/CAP"
 url: "https://seller-br.tiktok.com/university/essay?knowledge_id=3816132085057300"
-update_time: "2026-11-30"
+update_time: "2026-12-03"
 keywords: ""
 ---
 ## Bem-vindo(a) à sua jornada como criador! 🎉
@@ -20,8 +20,6 @@ Os conteúdos estão organizados em **três módulos, com uma sequência de 15 d
 
 ### [Básico] Primeiros passos — Dias 1 a 5
 
-Antes de pensar em vender, entenda como começar e prepare o que você vai mostrar ao público.
-
 * **3.1 —** [**Dia 1: Bora começar no TikTok Shop?**](https://seller-br.tiktok.com/university/essay?identity=1&role=2&knowledge_id=3796122049971974&from=feature_guide "https://seller-br.tiktok.com/university/essay?identity=1&role=2&knowledge_id=3796122049971974&from=feature_guide")
 * **3.2 —** [**Dia 2: O produto certo faz toda a diferença!**](https://seller-br.tiktok.com/university/essay?knowledge_id=3827148310824724 "https://seller-br.tiktok.com/university/essay?knowledge_id=3827148310824724")
 * **3.3 —** [**Dia 3: Quanto você pode ganhar?**](https://seller-br.tiktok.com/university/essay?knowledge_id=3797710481360641 "https://seller-br.tiktok.com/university/essay?knowledge_id=3797710481360641")
@@ -30,16 +28,16 @@ Antes de pensar em vender, entenda como começar e prepare o que você vai mostr
 
 ### [Intermediário] Vídeos e LIVE — Dias 6 a 12
 
-* **4.1 — Dia 6: Você tem 5 segundos. Prenda a atenção!** *Link em breve! ⏳*
-* **4.2 — Dia 7: Achou a dor? Mostre a solução!** *Link em breve! ⏳*
-* **4.3 — Dia 8: Transforme interesse em vendas!** *Link em breve! ⏳*
-* **4.4 — Dia 9: Sua primeira LIVE começa aqui!** *Link em breve! ⏳*
-* **4.5 — Dia 10: Que tipo de apresentador de LIVE você é?** *Link em breve! ⏳*
-* **4.6 — Dia 11: Sua LIVE sem branco: organize para não ficar sem assunto** *Link em breve! ⏳*
-* **4.7 — Dia 12: Transforme espectadores em participantes!** *Link em breve! ⏳*
+* **4.1 —** [**Dia 6: Você tem 5 segundos. Prenda a atenção!**](https://seller-br.tiktok.com/university/essay?knowledge_id=4848078164526869 "https://seller-br.tiktok.com/university/essay?knowledge_id=4848078164526869")
+* **4.2 —** [**Dia 7: Achou a dor? Mostre a solução!**](https://seller-br.tiktok.com/university/essay?knowledge_id=4848078164739861 "https://seller-br.tiktok.com/university/essay?knowledge_id=4848078164739861")
+* **4.3 —** [**Dia 8: Transforme interesse em vendas!**](https://seller-br.tiktok.com/university/essay?knowledge_id=4840767647123252 "https://seller-br.tiktok.com/university/essay?knowledge_id=4840767647123252")
+* **4.4 —** [**Dia 9: Sua primeira LIVE começa aqui!**](https://seller-br.tiktok.com/university/essay?knowledge_id=4959388444329749 "https://seller-br.tiktok.com/university/essay?knowledge_id=4959388444329749")
+* **4.5 —** [**Dia 10: Descubra o seu estilo de LIVE!**](https://seller-br.tiktok.com/university/essay?knowledge_id=4952411006289670 "https://seller-br.tiktok.com/university/essay?knowledge_id=4952411006289670")
+* **4.6 —** [**Dia 11: Organize sua LIVE para não ficar sem assunto**](https://seller-br.tiktok.com/university/essay?knowledge_id=4839842330412801 "https://seller-br.tiktok.com/university/essay?knowledge_id=4839842330412801")
+* **4.7 —** [**Dia 12: Transforme espectadores em participantes!**](https://seller-br.tiktok.com/university/essay?knowledge_id=4915670438676276 "https://seller-br.tiktok.com/university/essay?knowledge_id=4915670438676276")
 
 ### [Avançado] Conversão e crescimento — Dias 13 a 15
 
-* **5.1 — Dia 13: De espectador a comprador!** *Link em breve! ⏳*
-* **5.2 — Dia 14: Seus números dizem o que fazer a seguir** *Link em breve! ⏳*
-* **5.3 — Dia 15: Primeiras vendas no bolso — é hora de subir de nível!** *Link em breve! ⏳*
+* **5.1 —** [**Dia 13: De espectador a comprador!**](https://seller-br.tiktok.com/university/essay?knowledge_id=4927027656410932 "https://seller-br.tiktok.com/university/essay?knowledge_id=4927027656410932")
+* **5.2 —** [**Dia 14: Seus números dizem o que fazer a seguir**](https://seller-br.tiktok.com/university/essay?knowledge_id=4952411006650118 "https://seller-br.tiktok.com/university/essay?knowledge_id=4952411006650118")
+* **5.3 —** [**Dia 15: É hora de subir de nível!**](https://seller-br.tiktok.com/university/essay?knowledge_id=4865558022866689 "https://seller-br.tiktok.com/university/essay?knowledge_id=4865558022866689")
