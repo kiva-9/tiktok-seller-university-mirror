@@ -3,10 +3,10 @@ title: "Política de Produtos Proibidos do TikTok Shop"
 id: 6483182812481296
 category: "Gerencie seus produtos"
 url: "https://seller-br.tiktok.com/university/essay?knowledge_id=6483182812481296"
-update_time: "2026-08-17"
+update_time: "2026-12-04"
 keywords: "Sellers,Seller Policy"
 ---
-## Visão Geral
+# Visão Geral
 
 A **Política de Produtos Proibidos do TikTok Shop** descreve nossas regras para listagens de produtos no TikTok Shop. Esta política abrange produtos cuja venda é proibida no TikTok Shop de acordo com nossas políticas, bem como em conformidade com leis e regulamentações federais, estaduais e locais.  
 **Observação Importante:** O TikTok Shop pode tomar medidas corretivas contra vendedores ou criadores que violem esta política de acordo com nossos **Termos de Serviço do Vendedor** e nosso **Código de Conduta do Parceiro de Negócios do TikTok Shop**. Os produtos ofertados no TikTok Shop devem estar em conformidade com todas as leis federais, estaduais e locais aplicáveis, bem como todas as políticas do TikTok Shop relacionadas a esses produtos e suas ofertas.  
@@ -69,14 +69,10 @@ Balões, lanternas voadoras, lanternas de papel em forma de balão ("sky lantern
 
 Para garantir a segurança infantil e o cumprimento das legislações locais aplicáveis, a venda de determinados produtos das categorias Bebês, Crianças e Maternidade é proibida no TikTok Shop. Isso inclui, mas não se limita a:  
 
-* Mamadeiras, bicos e chupetas.
-* Bombas tira-leite e equipamentos especializados de maternidade e amamentação.
 * Todos os mordedores com miçangas, incluindo joias de dentição com miçangas de âmbar, bem como aqueles feitos de materiais como âmbar, madeira, silicone ou outros elementos amarrados em materiais flexíveis.
 * Produtos que possam representar perigo à segurança de crianças, como Wateryoyo, Tape Ball, Yoyoball, AquaDots, Bindeez e similares.
 * Cintos de segurança para gestantes e acessórios relacionados.
 * Dispositivos de monitoramento pré-natal.
-* Fórmulas infantis.
-* Fórmulas de crescimento.
 * Balanços, cadeirinhas saltitantes e equipamentos de pulo ou suspensão para bebês.
 * Cintos de segurança e acessórios relacionados, incluindo produtos de retenção infantil.
 * Máscaras faciais destinadas a bebês ou crianças.
@@ -147,14 +143,11 @@ Produtos selecionados de alimentos e bebidas são proibidos no TikTok Shop (mesm
 
 * Produtos alimentares perecíveis
 * Itens alimentares que devem ser armazenados a uma temperatura específica
-* Alimentos pré-embalados para crianças menores de três anos
-* Leite em pó para bebês (incluindo pó e líquido)
 * Aditivos alimentares
 * Todos os produtos alimentares caseiros
 * Itens alcoólicos (incluindo todas as categorias de cerveja, vinho e bebidas destiladas)
 
 Excepcionalmente, a venda de produtos alimentares embalados ou pré-embalados e bebidas não alcoólicas será permitida exclusivamente por vendedores que cumpram as regulamentações aplicáveis, de acordo com [a Política de Produtos Restritos do TikTok Shop](https://seller-br.tiktok.com/university/essay?identity=1&role=1&knowledge_id=6504327061473040&from=policy "https://seller-br.tiktok.com/university/essay?identity=1&role=1&knowledge_id=6504327061473040&from=policy").  
-**Em nenhuma circunstância alimentos infantis serão elegíveis para a exceção acima.** 
 
 ## Armas de Fogo, Munições e Armas
 
@@ -303,7 +296,8 @@ Produtos de política são proibidos no TikTok Shop. Os produtos de política in
 
 ## **Produtos Usados**
 
-Todos os produtos usados são atualmente proibidos no TikTok Shop.  
+Produtos usados são, atualmente, proibidos no TikTok Shop.  
+Excepcionalmente, a venda de determinados itens — como artigos de moda usados, cartas colecionáveis usadas, além de celulares e eletrônicos recondicionados — será permitida, exclusivamente por vendedores que cumpram as regulamentações aplicáveis, em conformidade com a [Política de Produtos Restritos do TikTok Shop.](https://seller-br.tiktok.com/university/essay?identity=1&role=1&knowledge_id=6504327061473040&from=policy&lang=pt-BR "https://seller-br.tiktok.com/university/essay?identity=1&role=1&knowledge_id=6504327061473040&from=policy&lang=pt-BR")
 
 ## Produtos Regulados
 
@@ -323,10 +317,6 @@ Alguns produtos relacionados à segurança são proibidos para venda no TikTok S
 * Extintores de incêndio com agentes halocarbonetos, de água, agentes químicos úmidos, agentes químicos secos, dióxido de carbono e agentes à base de água.
 
 Excepcionalmente, a venda de capacetes destinados a usos recreativos será permitida por vendedores que cumpram as regulamentações aplicáveis, de acordo com a [Política de Produtos Restritos do TikTok Shop](https://seller-br.tiktok.com/university/essay?identity=1&role=1&knowledge_id=6504327061473040&from=policy "https://seller-br.tiktok.com/university/essay?identity=1&role=1&knowledge_id=6504327061473040&from=policy")
-
-## **Produtos de Segunda Mão**
-
-Produtos de segunda mão, usados e com a caixa aberta são proibidos no TikTok Shop.  
 
 ## Produtos de Segurança e Privacidade
 

@@ -1,15 +1,11 @@
 ---
-title: Política de Produtos Restritos do TikTok Shop
+title: "Política de Produtos Restritos do TikTok Shop"
 id: 6504327061473040
-category: Gerencie seus produtos
+category: "Gerencie seus produtos"
 url: "https://seller-br.tiktok.com/university/essay?knowledge_id=6504327061473040"
-update_time: 2026-04-30
+update_time: "2026-12-04"
 keywords: "Sellers,Seller Policy"
 ---
-
-
-
-
 # Visão Geral
 
 Nossa **Política de Produtos Restritos do TikTok Shop** descreve nossas regras para categorias de produtos restritos para venda no TikTok Shop de acordo com nossas políticas, além de aderir às leis federais, estaduais e locais.  
@@ -160,7 +156,7 @@ Os vendedores que desejam listar determinados produtos de brinquedos e hobbies d
 | **Categoria de Produto** | **Requisitos de Documentação do Vendedor** |
 | Produtos de brinquedos e hobbies, incluindo mas não se limitando a:  * Crachás, Miçangas e Confecção de Jóias * Fabricação de Velas e Sabonetes * Materiais para Pintura DIY * Marcenaria DIY * Sintetizador Eletrônico * Artesanato com Feltro * Tricô e Crochê * Trabalhos em Couro * Instrumentos Musicais, Bolsas, Capas/cases e Acessórios * Bordado * Olaria e Cerâmica * Scrapbooking e Carimbos * Materiais e Suprimentos para DIY | **Instituto Nacional de Metrologia, Qualidade e Tecnologia (INMETRO),** é um programa de certificação no Brasil que garante que os produtos atendam aos padrões de segurança e qualidade. É necessário que os vendedores apresentem o selo e o certificado. **Requisitos de Certificação do INMETRO**  1. Imagens fotográficas do selo do INMETRO    1. Deve ser afixado no produto ou na embalagem 2. O Certificado do INMETRO deve ser emitido por um laboratório acreditado pelo INMETRO (consulte a Tabela de Órgãos de Certificação para obter a lista completa de laboratórios e organismos acreditados pelo INMETRO)    1. O certificado deve dizer que o produto **pode**ser vendido no Brasil    2. Deve corresponder ao produto a que se refere |
 
-# Produtos Vendidos Mediante Convite
+## Produtos Vendidos Mediante Convite
 
 Produtos vendidos mediante convite são certas categorias de produtos que exigem pré-aprovação do TikTok Shop para serem vendidos. Todos os vendedores devem passar com sucesso por um processo de aprovação de listagem de produtos para vender produtos vendidos mediante convite no TikTok Shop. Esse processo exige que os vendedores enviem a certificação do produto de acordo com esta política. Os documentos necessários podem incluir, mas não estão limitados a certificações, relatórios de teste e imagens de produtos ou embalagens.  
 
@@ -193,6 +189,10 @@ Esses produtos incluem, mas não se limitam a:
 
 * Alimentos para bebês, bem como vitaminas e suplementos destinados a bebês ou crianças.
 * Vitaminas e suplementos para maternidade, destinados a gestantes ou mulheres em período de amamentação.
+* Fórmula infantil.
+* Fórmula láctea de crescimento.
+* Mamadeiras, bicos e chupetas.
+* Bombas tira-leite e itens especializados relacionados à maternidade e à amamentação.
 * Brinquedos, vestuário, móveis ou outros produtos que possam ser destinados a bebês.
 
 ## **Produtos Alimentícios**
@@ -229,6 +229,15 @@ Todos os alimentos e suplementos para pets vendidos no TikTok Shop devem estar e
 * Requisitos estabelecidos pelo MAPA (Ministério da Agricultura, Pecuária e Abastecimento).
 
 O TikTok Shop reserva-se o direito de solicitar documentação adicional ou suspender a venda de qualquer produto que não atenda a esses requisitos ou represente risco à saúde do consumidor e dos animais.  
+
+## **Produtos Usados**
+
+Somente vendedores convidados pela equipe TikTok Shop podem listar produtos nessa categoria. Produtos listados nesta categoria por vendedores não qualificados serão rejeitados. É responsabilidade do vendedor cumprir e comercializar produtos de acordo com as regulamentações e normas locais.  
+Produtos usados, incluindo, mas não se limitando a:  
+
+* Moda de segunda mão
+* Cartas colecionáveis de segunda mão
+* Celulares e eletrônicos recondicionados
 
 # Mais Informações e Auditoria
 
