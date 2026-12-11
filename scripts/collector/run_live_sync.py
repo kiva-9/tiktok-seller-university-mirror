@@ -76,11 +76,13 @@ def main() -> None:
         "content-type": "application/json",
         "x-ingest-token": token,
     }
-    for attempt in range(1, 21):
+    max_embedding_batches = int(os.getenv("EMBEDDING_BACKFILL_BATCHES", "120"))
+    embedding_batch_size = int(os.getenv("EMBEDDING_BATCH_SIZE", "100"))
+    for attempt in range(1, max_embedding_batches + 1):
         response = requests.post(
             f"{ingest_url.rstrip('/')}/api/v1/admin/embeddings",
             headers=headers,
-            json={"limit": 100},
+            json={"limit": embedding_batch_size},
             timeout=180,
         )
         if response.status_code in (429, 503):
