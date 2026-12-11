@@ -1,37 +1,50 @@
-# TikTok Seller University (BR) - 镜像库
+# TikTok Shop Academy Evidence — Online Sync
 
-TikTok Shop 卖家大学（巴西站）知识库的纯文本镜像，供 LLM / RAG 知识库使用。
+This repository no longer hosts the legacy Rspress mirror or GitHub Pages frontend.
+It is the online GitHub Actions job that captures the official TikTok Shop Academy
+directories for Brazil, the Netherlands and Poland and writes normalized evidence
+records into the private Sites application.
 
-## 数据来源
+- Application: <https://tiktok-academy-evidence.kiva-9.chatgpt.site>
+- Markets: BR (pt-BR), NL (nl-NL), PL (pl-PL)
+- Roles: Seller, Creator
+- Content types: Policy Center, Courses, Feature Guides
 
-- 站点：<https://seller-br.tiktok.com/university/home?identity=1>
-- 语言：葡萄牙语（pt-BR）
-- 同步方式：通过底层 API 抓取 + HTML→Markdown 转换
-- 同步频率：每日自动（GitHub Actions）
+## Schedule
 
-## 目录结构
+`.github/workflows/academy-evidence-live-sync.yml` runs daily at **10:15
+Asia/Shanghai** and can also be triggered manually. It requires these repository
+secrets:
 
-```
-docs/
-├── cursos/          # 课程（Courses）
-├── feature-guide/   # 功能指南（Feature Guide）
-└── policy-center/   # 政策中心（Policy Center）
-```
+- `ACADEMY_INGEST_URL`
+- `ACADEMY_INGEST_TOKEN`
 
-## 使用方式
+The workflow walks live official category and pagination endpoints, fetches only
+new or changed detail pages, validates Market / role / content-type / language,
+and posts evidence to the Site ingestion API.
+
+Incremental cursors are stored under `academy-sync/runtime/sync-*.state.json`.
+Pending NDJSON and failure logs are temporary and ignored by Git.
+
+## Manual run
 
 ```bash
-# 安装依赖
-pip install -r requirements.txt
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-academy.txt
 
-# 手动同步
-python scripts/main.py
+export INGEST_URL='https://tiktok-academy-evidence.kiva-9.chatgpt.site'
+export INGEST_TOKEN='...'
+export MARKETS='BR,NL,PL'
+export SYNC_OUTPUT_DIR='academy-sync/runtime'
+python scripts/collector/run_live_sync.py
 ```
 
-## 自动化
+## Legacy archive
 
-`.github/workflows/daily-sync.yml` 每日 UTC 凌晨自动同步并 push。
+The former Brazil-only Markdown mirror and Rspress GitHub Pages build are
+preserved in the Git tag `legacy-br-mirror-20261211`. The production source of
+record is now D1 behind the Sites application.
 
-## 免责声明
-
-本仓库仅用于学习研究，文章版权归 TikTok / TikTok Shop 所有。
+Original content copyright belongs to TikTok / TikTok Shop. This repository is
+used only for private research and traceable citation.

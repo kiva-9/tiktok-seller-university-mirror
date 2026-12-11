@@ -1,27 +1,18 @@
+.DS_Store
+.env
+.env.*
+.venv/
+venv/
 __pycache__/
 *.pyc
 *.pyo
-.DS_Store
-.env
-venv/
-.venv/
-playwright-mcp/
-*.log
-.idea/
-.vscode/
-.claude/
-tasks/
-*.egg-info/
-dist/
-build/
 
-# 同步过程的临时文件（如果有）
-/tmp/
-*.tmp
-site/
-site/
-site/
-node_modules/
-doc_build/
-site/
-doc_build/
+# Temporary live-sync output and failures
+academy-sync/runtime/*.ndjson
+academy-sync/runtime/*.failures.jsonl
+
+# The Sites application is a separate Git checkout.
+academy-evidence/
+
+# Local working notes and scratch tasks
+tasks/

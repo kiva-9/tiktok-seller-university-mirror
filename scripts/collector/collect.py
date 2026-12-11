@@ -1,0 +1,491 @@
+#!/usr/bin/env python3
+"""Collect TikTok Shop Academy evidence into a resumable NDJSON seed.
+
+The collector intentionally emits evidence-level fields understood by the Sites
+ingestion endpoint. It never writes directly to production D1.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable
+from urllib.parse import urljoin
+
+import requests
+from bs4 import BeautifulSoup
+from markdownify import markdownify as md
+
+MARKET_CONFIG = {
+    "BR": {
+        "host": "seller-br.tiktok.com",
+        "locale": "pt-BR",
+        "language": "pt",
+        "region": "BR",
+        "timezone": "America/Sao_Paulo",
+    },
+    "NL": {
+        "host": "seller-nl.tiktok.com",
+        "locale": "nl-NL",
+        "language": "nl",
+        "region": "NL",
+        "timezone": "Europe/Amsterdam",
+    },
+    "PL": {
+        "host": "seller-pl.tiktok.com",
+        "locale": "pl-PL",
+        "language": "pl",
+        "region": "PL",
+        "timezone": "Europe/Warsaw",
+    },
+}
+
+CONTENT_TYPES = {"policy": 2, "feature": 3, "course": 4}
+ROLES = {"seller": 1, "creator": 2}
+ROLE_TAGS = {
+    "For Seller": "seller",
+    "For Creator": "creator",
+    "Vendedores": "seller",
+    "Criadores": "creator",
+    "Verkoper": "seller",
+    "Maker": "creator",
+    "Sprzedawca": "seller",
+    "Twórca": "creator",
+}
+EU_MARKETS = {"nl", "pl"}
+
+
+def iso_from_timestamp(value: Any) -> str | None:
+    if not value:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number > 10_000_000_000:
+        number /= 1000
+    return datetime.fromtimestamp(number, tz=timezone.utc).isoformat()
+
+
+def normalize_inline(value: str) -> str:
+    value = unicodedata.normalize("NFKC", value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def html_to_markdown(html: str) -> tuple[str, list[dict[str, Any]]]:
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup.find_all(["script", "style"]):
+        tag.decompose()
+    for space in soup.find_all("div", class_="space"):
+        space.decompose()
+
+    media: list[dict[str, Any]] = []
+    for video in soup.find_all("video"):
+        source = video.find("source")
+        url = source.get("src") if source else None
+        url = url or video.get("src")
+        poster = video.get("poster")
+        if not url:
+            video.decompose()
+            continue
+        index = len(media) + 1
+        media.append({"type": "video", "url": url, "poster": poster, "position": index})
+        fragment = soup.new_tag("div")
+        if poster:
+            fragment.append(soup.new_tag("img", src=poster, alt=f"Video {index} cover"))
+        anchor = soup.new_tag("a", href=url)
+        anchor.string = f"🎬 Video {index}"
+        paragraph = soup.new_tag("p")
+        paragraph.append(anchor)
+        fragment.append(paragraph)
+        video.replace_with(fragment)
+
+    for index, image in enumerate(soup.find_all("img"), start=1):
+        source = image.get("src")
+        if source and source.startswith("http"):
+            media.append(
+                {
+                    "type": "image",
+                    "url": source,
+                    "alt": image.get("alt", ""),
+                    "position": index,
+                }
+            )
+
+    wrapper = soup.find("div", class_="converted-html")
+    inner = wrapper.decode_contents() if wrapper else str(soup)
+    markdown = md(inner, heading_style="ATX", strip=["script", "style"])
+    markdown = re.sub(r"\n{3,}", "\n\n", markdown).strip()
+    return markdown, media
+
+
+def extract_router_data(html: str) -> dict[str, Any] | None:
+    marker = "window._ROUTER_DATA"
+    index = html.find(marker)
+    if index == -1:
+        return None
+    start = html.find("{", index)
+    if start == -1:
+        return None
+    try:
+        value, _ = json.JSONDecoder().raw_decode(html, start)
+        return value
+    except json.JSONDecodeError:
+        return None
+
+
+class Collector:
+    def __init__(self, delay: float = 0.8, timeout: int = 30):
+        self.delay = delay
+        self.timeout = timeout
+        self.session = requests.Session()
+        self.session.headers.update(
+            {
+                "User-Agent": (
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/149.0.0.0 Safari/537.36"
+                ),
+                "Accept": "application/json, text/plain, */*",
+            }
+        )
+
+    def params(self, market: str, role: int, content_type: int, **extra: Any) -> dict[str, Any]:
+        config = MARKET_CONFIG[market]
+        return {
+            "locale": config["locale"],
+            "language": config["language"],
+            "region": config["region"],
+            "aid": "4068",
+            "app_name": "i18n_ecom_shop",
+            "device_id": "0",
+            "device_platform": "web",
+            "cookie_enabled": "true",
+            "screen_width": "3008",
+            "screen_height": "1269",
+            "browser_language": config["locale"],
+            "browser_platform": "MacIntel",
+            "browser_name": "Mozilla",
+            "browser_version": self.session.headers["User-Agent"],
+            "browser_online": "true",
+            "timezone_name": config["timezone"],
+            "category": content_type,
+            "role_type": role,
+            **extra,
+        }
+
+    def get_json(self, url: str, params: dict[str, Any], retries: int = 3) -> dict[str, Any] | None:
+        for attempt in range(1, retries + 1):
+            try:
+                response = self.session.get(url, params=params, timeout=self.timeout)
+                response.raise_for_status()
+                payload = response.json()
+                if payload.get("code") == 0:
+                    return payload
+                print(
+                    f"  ! API code={payload.get('code')} {payload.get('message')}",
+                    file=sys.stderr,
+                )
+            except (requests.RequestException, ValueError) as error:
+                print(f"  ! request {attempt}/{retries}: {error}", file=sys.stderr)
+            time.sleep(min(8, 0.8 * 2 ** (attempt - 1)))
+        return None
+
+    def category_leaves(self, market: str, role: str, content_type: str) -> list[dict[str, Any]]:
+        config = MARKET_CONFIG[market]
+        payload = self.get_json(
+            f"https://{config['host']}/api/v1/seller/learning_center/contents/get",
+            self.params(
+                market,
+                ROLES[role],
+                CONTENT_TYPES[content_type],
+                only_directory="true",
+                list_contents_number=3,
+                list_contents_limit=50,
+            ),
+        )
+        if not payload:
+            return []
+        contents = (payload.get("data") or {}).get("contents") or {}
+        leaves: list[dict[str, Any]] = []
+        for parent in contents.get("sub_contents") or []:
+            children = parent.get("sub_contents") or []
+            if children:
+                for child in children:
+                    leaves.append(
+                        {
+                            "id": child.get("content_id"),
+                            "path": [parent.get("content_name"), child.get("content_name")],
+                        }
+                    )
+            else:
+                leaves.append(
+                    {
+                        "id": parent.get("content_id"),
+                        "path": [parent.get("content_name")],
+                    }
+                )
+        return [leaf for leaf in leaves if leaf["id"]]
+
+    def list_articles(
+        self, market: str, role: str, content_type: str, content_id: int
+    ) -> list[dict[str, Any]]:
+        articles: list[dict[str, Any]] = []
+        page = 1
+        limit = 50
+        while True:
+            config = MARKET_CONFIG[market]
+            payload = self.get_json(
+                f"https://{config['host']}/api/v1/seller/learning_center/contents/list",
+                self.params(
+                    market,
+                    ROLES[role],
+                    CONTENT_TYPES[content_type],
+                    content_id=content_id,
+                    page=page,
+                    limit=limit,
+                ),
+            )
+            if not payload:
+                break
+            data = payload.get("data") or {}
+            items = data.get("learning_info") or []
+            articles.extend(items)
+            total = int(data.get("total") or 0)
+            if not items or len(articles) >= total:
+                break
+            page += 1
+            time.sleep(self.delay)
+        return articles
+
+    def detail(
+        self,
+        market: str,
+        role: str,
+        article: dict[str, Any],
+        category_path: list[str],
+        content_type: str,
+    ) -> dict[str, Any] | None:
+        config = MARKET_CONFIG[market]
+        learning_id = article.get("learning_id")
+        base = f"https://{config['host']}/university/essay"
+        params = {
+            "identity": 1,
+            "role": ROLES[role],
+            "knowledge_id": str(learning_id),
+            "from": "course",
+            "lang": config["locale"],
+        }
+        router = None
+        for attempt in range(1, 4):
+            try:
+                response = self.session.get(
+                    base,
+                    params=params,
+                    timeout=self.timeout,
+                    headers={"Referer": f"https://{config['host']}/university/home?identity=1"},
+                )
+                response.raise_for_status()
+                router = extract_router_data(response.text)
+                if router:
+                    break
+            except requests.RequestException as error:
+                print(f"  ! detail {attempt}/3: {error}", file=sys.stderr)
+            time.sleep(min(8, 0.8 * 2 ** (attempt - 1)))
+        if not router:
+            return None
+        page = (router.get("loaderData") or {}).get("essay/page") or {}
+        detail = page.get("knowledge_detail") or {}
+        learning = page.get("learning_info") or article
+        html = page.get("knowledge_content") or ""
+        if not detail or not html:
+            return None
+        markdown, media = html_to_markdown(html)
+        if not markdown:
+            return None
+        country_scope = page.get("country_scope_info") or {}
+        raw_regions = [str(item).lower() for item in country_scope.get("region") or []]
+        applies = [
+            code for code, lower in (("BR", "br"), ("NL", "nl"), ("PL", "pl")) if lower in raw_regions
+        ]
+        if not applies:
+            applies = [market]
+        modified = learning.get("modify_time") or detail.get("modify_time")
+        created = learning.get("create_time") or detail.get("create_time")
+        canonical = page.get("canonical_url") or (
+            f"https://{config['host']}/university/essay"
+            f"?knowledge_id={learning_id}&lang={config['locale']}"
+        )
+        source_tags = [str((tag or {}).get("name") or "") for tag in article.get("tag_info") or []]
+        inferred_roles = {ROLE_TAGS[tag] for tag in source_tags if tag in ROLE_TAGS}
+        return {
+            "sourceSite": config["host"],
+            "sourceId": str(learning_id),
+            "market": market,
+            "sourceMarket": market,
+            "locale": config["locale"],
+            "role": role,
+            "contentType": content_type,
+            "title": normalize_inline(detail.get("knowledge_name") or learning.get("name") or article.get("name") or ""),
+            "officialUrl": canonical,
+            "categoryPath": [normalize_inline(item) for item in category_path if item],
+            "topic": None,
+            "courseOrder": None,
+            "appliesToMarkets": applies,
+            "markdown": markdown,
+            "sourceModifiedAt": iso_from_timestamp(modified),
+            "sourcePublishedAt": iso_from_timestamp(created),
+            "sourceDisplayDate": (iso_from_timestamp(modified) or "")[:10] or None,
+            "effectiveFrom": None,
+            "effectiveTo": None,
+            "fetchedAt": datetime.now(tz=timezone.utc).isoformat(),
+            "verifiedAt": datetime.now(tz=timezone.utc).isoformat(),
+            "sourceStatus": "active",
+            "media": media,
+            "metadata": {
+                "sourceTags": source_tags,
+                "inferredRoles": sorted(inferred_roles),
+                "scopeText": country_scope.get("tag_text"),
+                "canonicalUrl": canonical,
+                "sourceDisplayDateStatus": "effective_date_unverified",
+                "sourceModifiedRaw": modified,
+            },
+        }
+
+    def collect_sources(
+        self,
+        markets: Iterable[str],
+        mode: str,
+        output_path: Path,
+        state_path: Path | None = None,
+    ) -> int:
+        state_path = state_path or output_path.with_suffix(".state.json")
+        state: dict[str, dict[str, Any]] = {}
+        if state_path.exists():
+            try:
+                state = json.loads(state_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                print(f"State file is invalid: {state_path}", file=sys.stderr)
+        output_path.touch(exist_ok=True)
+        failure_path = output_path.with_suffix(".failures.jsonl")
+        written = 0
+        with output_path.open("a", encoding="utf-8") as output:
+            for market in markets:
+                for role in ROLES:
+                    for content_type in CONTENT_TYPES:
+                        leaves = self.category_leaves(market, role, content_type)
+                        print(
+                            f"\n{market} / {role} / {content_type}: {len(leaves)} categories",
+                            flush=True,
+                        )
+                        for leaf in leaves:
+                            articles = self.list_articles(
+                                market, role, content_type, leaf["id"]
+                            )
+                            if mode == "sample" and not (
+                                role == "seller" and content_type == "policy"
+                            ):
+                                articles = articles[:1]
+                            elif mode == "policy" and content_type != "policy":
+                                continue
+                            print(
+                                f"  {leaf['path'][-1]}: {len(articles)} articles",
+                                flush=True,
+                            )
+                            for article in articles:
+                                source_id = str(article.get("learning_id"))
+                                state_key = f"{market}|{role}|{content_type}|{source_id}"
+                                modified = article.get("modify_time")
+                                modified_iso = iso_from_timestamp(modified)
+                                previous = state.get(state_key)
+                                if (
+                                    previous
+                                    and modified_iso is not None
+                                    and (
+                                        previous.get("modifiedIso") == modified_iso
+                                        or iso_from_timestamp(previous.get("modified"))
+                                        == modified_iso
+                                    )
+                                ):
+                                    continue
+                                record = self.detail(
+                                    market, role, article, leaf["path"], content_type
+                                )
+                                time.sleep(self.delay)
+                                if not record:
+                                    print(
+                                        f"    ! failed {article.get('learning_id')}",
+                                        file=sys.stderr,
+                                        flush=True,
+                                    )
+                                    with failure_path.open("a", encoding="utf-8") as failures:
+                                        failures.write(
+                                            json.dumps(
+                                                {
+                                                    "market": market,
+                                                    "role": role,
+                                                    "contentType": content_type,
+                                                    "sourceId": source_id,
+                                                    "title": article.get("name"),
+                                                    "stage": "detail",
+                                                    "failedAt": datetime.now(
+                                                        tz=timezone.utc
+                                                    ).isoformat(),
+                                                },
+                                                ensure_ascii=False,
+                                            )
+                                            + "\n"
+                                        )
+                                    state.pop(state_key, None)
+                                    state_path.write_text(
+                                        json.dumps(state, ensure_ascii=False, indent=2),
+                                        encoding="utf-8",
+                                    )
+                                    continue
+                                output.write(
+                                    json.dumps(record, ensure_ascii=False) + "\n"
+                                )
+                                output.flush()
+                                state[state_key] = {
+                                    "modified": modified,
+                                    "modifiedIso": record["sourceModifiedAt"],
+                                    "title": record["title"],
+                                    "fetchedAt": record["fetchedAt"],
+                                }
+                                state_path.write_text(
+                                    json.dumps(state, ensure_ascii=False, indent=2),
+                                    encoding="utf-8",
+                                )
+                                written += 1
+        return written
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, default=Path("work/seed.ndjson"))
+    parser.add_argument("--markets", default="BR,NL,PL")
+    parser.add_argument("--mode", choices=["sample", "policy", "all"], default="all")
+    parser.add_argument("--delay", type=float, default=0.8)
+    parser.add_argument("--state", type=Path, default=None)
+    args = parser.parse_args()
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    collector = Collector(delay=args.delay)
+    count = collector.collect_sources(
+        [market.strip().upper() for market in args.markets.split(",") if market.strip()],
+        args.mode,
+        args.output,
+        args.state,
+    )
+    print(f"Collected {count} live documents")
+
+
+if __name__ == "__main__":
+    main()
