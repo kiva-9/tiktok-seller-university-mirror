@@ -79,6 +79,27 @@ def normalize_inline(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
 
+def image_source(image: Any) -> str:
+    """Prefer the lazy-loaded original over a spinner, data URI or thumbnail."""
+    values = [image.get(key) for key in ("data-src", "data-original", "data-lazy-src", "src")]
+    sources = [image]
+    if image.parent and image.parent.name == "picture":
+        sources.extend(image.parent.find_all("source"))
+    for node in sources:
+        for key in ("data-srcset", "srcset"):
+            for entry in reversed((node.get(key) or "").split(",")):
+                values.append(entry.strip().partition(" ")[0])
+    for raw in values:
+        if not raw:
+            continue
+        address = raw.strip()
+        if address.startswith("//"):
+            address = "https:" + address
+        if address.startswith(("https://", "http://")):
+            return address
+    return ""
+
+
 def html_to_markdown(html: str) -> tuple[str, list[dict[str, Any]]]:
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup.find_all(["script", "style"]):
@@ -108,8 +129,9 @@ def html_to_markdown(html: str) -> tuple[str, list[dict[str, Any]]]:
         video.replace_with(fragment)
 
     for index, image in enumerate(soup.find_all("img"), start=1):
-        source = image.get("src")
-        if source and source.startswith("http"):
+        source = image_source(image)
+        if source:
+            image["src"] = source
             media.append(
                 {
                     "type": "image",

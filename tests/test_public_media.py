@@ -1,0 +1,192 @@
+import base64
+import contextlib
+import io
+import json
+import os
+import shutil
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "collector"))
+import public_queue as transport
+import run_media_queue as media
+from collect import html_to_markdown
+
+
+ORIGIN = "https://workspace.member.chatgpt.site"
+URL = "https://p16-oec-university-sign-sg.ibyteimg.com/path/to/image.jpg"
+ITEM = dict(id="asset_1", lease="lease_12", market="NL", role="seller", sourceId="123",
+            url=URL, article="NL public page")
+
+
+def image_bytes(fmt="PNG", size=(2448, 1250)):
+    stream = io.BytesIO()
+    Image.new("RGBA" if fmt != "JPEG" else "RGB", size, "white").save(stream, fmt)
+    return stream.getvalue()
+
+
+class TransportTests(unittest.TestCase):
+    def test_only_fixed_site_https_origin_accepts_credential(self):
+        for bad in ("http://workspace.member.chatgpt.site", "https://chatgpt.site.example.com",
+                    ORIGIN + ".attacker.invalid", ORIGIN + "/path", ORIGIN + "#anchor",
+                    "https://name@workspace.member.chatgpt.site", ORIGIN + ":8443", ORIGIN + "?foo=bar"):
+            with self.assertRaises(ValueError):
+                transport.Site(bad, "token")
+        with patch("public_queue.http.client.HTTPSConnection") as connect:
+            client = transport.Site(ORIGIN + "/", "credential")
+            conn = connect.return_value
+            response = conn.getresponse.return_value
+            response.status = 302
+            with self.assertRaises(transport.ApiError) as raised:
+                client.post("media-queue", {"action": "claim"})
+            self.assertFalse(raised.exception.temporary)
+            connect.assert_called_once_with("workspace.member.chatgpt.site", timeout=170)
+            conn.request.assert_called_once()
+            self.assertEqual(conn.request.call_args.args[1], "/api/v1/admin/media-queue")
+            response.read.assert_not_called()
+            conn.close.assert_called_once()
+
+    def test_no_arbitrary_download_or_url_credentials(self):
+        for domain in ("p16-ttark-useast8.tiktokcdn-us.com", "p16-oec-university-sign-sg.ibyteimg.com",
+                       "p19-test.byteimg.com", "p16-common-sign.tiktokcdn.com", "p19-a.tiktokcdn-eu.com"):
+            self.assertTrue(transport.image_url("https://" + domain + "/x"))
+        for bad in ("http://p16.tiktokcdn.com/a", "https://p16.tiktokcdn.com.evil.test/a",
+                    "https://localhost/test", "https://127.0.0.1/x", "https://p16.tiktokcdn.com:8443/y",
+                    "https://name:pass@p16.tiktokcdn.com/x", "https://p16.tiktokcdn.com\\@attacker.invalid/p",
+                    "https://untrusted.tiktokcdn.com/blah", URL + "\n"):
+            with self.assertRaises(transport.CaptureError):
+                transport.download(bad, image=True)
+
+    @patch("public_queue.requests.get")
+    def test_stream_limit_and_redirect(self, get):
+        response = get.return_value.__enter__.return_value
+        response.status_code = 302
+        with self.assertRaises(transport.CaptureError):
+            transport.download(URL, image=True)
+        self.assertFalse(get.call_args.kwargs["allow_redirects"])
+        self.assertNotIn("x-ingest-token", get.call_args.kwargs["headers"])
+        response.status_code, response.headers = 200, {}
+        response.iter_content.return_value = iter([b"12", b"3456"])
+        with self.assertRaisesRegex(transport.CaptureError, "size"):
+            transport.download(URL, image=True, maximum=5)
+
+
+class ImageTests(unittest.TestCase):
+    def test_lazy_images_prefer_visible_asset(self):
+        raw = (f'<img src="data:image/gif;base64,AA" data-src="{URL}">'
+               f'<picture><source srcset="{URL} 1x, {URL}2 2x"><img></picture>')
+        body, media_list = html_to_markdown(raw)
+        self.assertEqual([m["url"] for m in media_list], [URL, URL + "2"])
+        self.assertNotIn("base64", body)
+        self.assertIn(URL, body)
+
+    def test_preview_accepts_supported_formats_and_limits_dimensions(self):
+        for fmt in ("JPEG", "GIF", "PNG", "WEBP"):
+            jpeg, width, height = media.preview(image_bytes(fmt))
+            self.assertEqual((width, height), (2448, 1250))
+            self.assertLessEqual(len(jpeg), media.PREVIEW_BYTES)
+            with Image.open(io.BytesIO(jpeg)) as out:
+                self.assertEqual(out.format, "JPEG")
+                self.assertEqual(max(out.size), 2000)
+        with self.assertRaisesRegex(transport.CaptureError, "invalid"):
+            media.preview(b"<html>Not an image</html>")
+        with patch.object(media, "ORIGINAL_BYTES", 20):
+            with self.assertRaisesRegex(transport.CaptureError, "size"):
+                media.preview(image_bytes("JPEG", (2, 2)))
+
+    @patch("run_media_queue.download")
+    def test_expired_url_exact_fresh_document_and_asset(self, get):
+        item = {**ITEM, "url": URL + "?x-expires=1&size=10"}
+        new = URL.replace("p16-", "p19-") + "?x-expires=2&size=10&idc=other"
+        page = {"knowledge_detail": {"knowledge_id": 123},
+                "knowledge_content": f'<img src="{URL}?size=11"><img src="{new}">'}
+        def html():
+            return ("window._ROUTER_DATA=" + json.dumps(
+                {"loaderData": {"essay/page": page}})).encode()
+        get.side_effect = [transport.CaptureError("unreachable", 403), html(), b"image"]
+        self.assertEqual(media.fetch_original(item), b"image")
+        self.assertEqual(get.call_args.args[0], new)
+        self.assertTrue(get.call_args_list[1].args[0].startswith("https://seller-nl.tiktok.com/university/essay?"))
+        get.side_effect = [transport.CaptureError("unreachable", 404), html()]
+        self.assertEqual(media.recover(item), new)
+        self.assertNotIn("identity", get.call_args.args[0])
+        page["knowledge_content"] = '<img src="' + new.replace("p19-oec", "p19-other") + '">'
+        get.side_effect = [html()]
+        with self.assertRaisesRegex(transport.CaptureError, "expired"):
+            media.recover(item)
+        page["knowledge_content"] = f'<img src="{URL}2?size=10">'
+        get.side_effect = [html()]
+        with self.assertRaisesRegex(transport.CaptureError, "expired"):
+            media.recover(item)
+        page["knowledge_detail"]["knowledge_id"] = 400
+        page["knowledge_content"] = f'<img src="{new}">'
+        get.side_effect = [html()]
+        with self.assertRaisesRegex(transport.CaptureError, "expired"):
+            media.recover(item)
+
+    def test_native_lines_confidence_and_length(self):
+        rows = ("4\t1\t5\t1\t1\t0\t1\t1\t1\t1\t-1\t\n"
+                "5\t1\t5\t1\t1\t1\t1\t1\t1\t1\t80\tEUR\n"
+                "5\t1\t5\t1\t1\t2\t1\t1\t1\t1\t90\t7,5\n"
+                "5\t1\t5\t1\t2\t1\t1\t1\t1\t1\t100\t6\n")
+        self.assertEqual(media.parse_tsv(rows), ("EUR 7,5\n6", 87.14))
+        self.assertLessEqual(len(media.parse_tsv(rows * 3000)[0]), 12000)
+
+    @patch("run_media_queue.subprocess.run")
+    def test_ocr_memoizes_by_language_and_never_inherits_tokens(self, runner):
+        text = b"5\t1\t5\t1\t1\t1\t1\t1\t1\t1\t100\tDocumentationThatIsLongEnoughToSkipFallback\n"
+        runner.return_value.stdout = text
+        with patch.dict(os.environ, {"INGEST_TOKEN": "unit", "INGEST_URL": ORIGIN}):
+            for language in ("por+eng", "por+eng", "nld+eng"):
+                self.assertEqual(media.ocr(b"jpeg_ocr_unit_test", language)[1], 100)
+        self.assertEqual(runner.call_count, 2)
+        self.assertNotIn("INGEST_TOKEN", runner.call_args.kwargs["env"])
+        self.assertNotIn("INGEST_URL", runner.call_args.kwargs["env"])
+
+    @unittest.skipUnless(shutil.which("tesseract"), "Requires installed Tesseract")
+    def test_real_tesseract_on_generated_english_card(self):
+        img = Image.new("RGB", (720, 160), "white")
+        ImageDraw.Draw(img).text((25, 30), "TikTok Shop 2026", fill="black", font_size=60)
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG")
+        ocr_text, score = media.ocr(buf.getvalue(), "eng")
+        self.assertIn("2026", ocr_text)
+        self.assertGreater(score, 35)
+
+    @patch("run_media_queue.ocr", return_value=("Regels", 97))
+    @patch("run_media_queue.fetch_original")
+    def test_roundtrip_and_sanitized_failure(self, fetch, ocr):
+        raw = image_bytes("PNG", (320, 180))
+        fetch.return_value = raw
+        site = Mock()
+        site.post.return_value = {"state": "processed"}
+        self.assertEqual(media.process_item(site, ITEM), "processed")
+        data = site.post.call_args.args[1]
+        self.assertEqual(base64.b64decode(data["original"]), raw)
+        self.assertEqual((data["ocr"], data["width"], data["height"]), ("Regels", 320, 180))
+        self.assertNotIn("url", data)
+        self.assertEqual(ocr.call_args.args[1], "nld+eng")
+        fetch.side_effect = transport.CaptureError("invalid")
+        site.post.return_value = {"state": "retry"}
+        self.assertEqual(media.process_item(site, ITEM), "invalid")
+        site.post.assert_called_with("media-queue",
+            {"action": "fail", "id": ITEM["id"], "lease": ITEM["lease"], "reason": "invalid"})
+
+    @patch("run_media_queue.process_item", return_value="processed")
+    def test_scanning_then_work_then_complete(self, process):
+        class Fake:
+            n = 0
+            def post(self, endpoint, body):
+                self.n += 1
+                if self.n <= 4:
+                    return {"state": "scanning"}
+                if self.n == 5:
+                    return {"state": "claimed", "item": ITEM}
+                return {"state": "complete"}
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(media.run(Fake(), duration=7), "complete")
+        self.assertEqual(process.call_count, 1)

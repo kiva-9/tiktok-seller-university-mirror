@@ -1,0 +1,116 @@
+"""Transport for PUBLIC sources. Never follow redirects or log response bodies."""
+
+import http.client
+import json
+import os
+import re
+import time
+from urllib.parse import urlsplit
+
+import requests
+
+
+CDN = re.compile(r"p[0-9]{1,3}(?:-[a-z0-9]+)*\.(?:i?byteimg\.com|tiktokcdn(?:-us|-eu)?\.com)", re.ASCII)
+SITE = re.compile(r"[a-z0-9][a-z0-9-]{0,62}\.[a-z0-9][a-z0-9-]{0,62}\.chatgpt\.site", re.ASCII)
+NEWS_HOST = "newsroom.tiktok.com"
+PAGE_HOSTS = {NEWS_HOST, "seller-br.tiktok.com", "seller-nl.tiktok.com", "seller-pl.tiktok.com"}
+DEFAULT_HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; AcademyCollector/1.0)"}
+
+
+class ApiError(Exception):
+    """Only a status code and retry classification can leave this function."""
+
+    def __init__(self, status):
+        self.status = status
+        self.temporary = status in (0, 408, 429, 500, 502, 503, 504)
+        super().__init__(str(status))
+
+
+class CaptureError(Exception):
+    def __init__(self, reason, status=0):
+        self.reason = reason
+        self.status = status
+        super().__init__(reason)
+
+
+def https_parts(url):
+    if not isinstance(url, str) or not url or len(url) > 8192 or re.search(r"[\s\\\x00-\x1f\x7f#]", url):
+        return None
+    try:
+        parts = urlsplit(url)
+        if (parts.scheme != "https" or not parts.hostname or parts.username is not None
+                or parts.password is not None or parts.port not in (443, None)
+                or parts.netloc.lower() not in (parts.hostname, parts.hostname + ":443")):
+            return None
+        return parts
+    except ValueError:
+        return None
+
+
+def image_url(url):
+    parts = https_parts(url)
+    return bool(parts and parts.path and CDN.fullmatch(parts.hostname))
+
+
+def download(url, *, image=False, maximum=3 * 1024 * 1024):
+    """Separate public HTTP client, without the Site credentials."""
+    parts = https_parts(url)
+    if not parts or not (image_url(url) if image else parts.hostname in PAGE_HOSTS):
+        raise CaptureError("invalid")
+    deadline = time.monotonic() + 35
+    try:
+        with requests.get(url, headers=DEFAULT_HEADERS, timeout=(6, 15),
+                          stream=True, allow_redirects=False) as response:
+            if response.status_code != 200:
+                raise CaptureError("unreachable", response.status_code)
+            mime = response.headers.get("Content-Type", "").split(";", 1)[0].lower()
+            if image and mime in ("text/html", "application/xml", "application/json", "text/xml"):
+                # Some expired signed links return a 200 error page.
+                raise CaptureError("unreachable", 403)
+            if int(response.headers.get("Content-Length", "0")) > maximum:
+                raise CaptureError("size")
+            content = bytearray()
+            for chunk in response.iter_content(chunk_size=65536):
+                if len(content) + len(chunk) > maximum:
+                    raise CaptureError("size")
+                if time.monotonic() > deadline:
+                    raise CaptureError("unreachable")
+                content.extend(chunk)
+            return bytes(content)
+    except (requests.RequestException, ValueError, OSError):
+        raise CaptureError("unreachable") from None
+
+
+class Site:
+    def __init__(self, url, token):
+        parts = https_parts(url)
+        if (not parts or not SITE.fullmatch(parts.hostname) or parts.query or
+                parts.path not in ("", "/") or not token or "\n" in token or "\r" in token):
+            raise ValueError("Invalid Sites endpoint or credential")
+        self.host = parts.hostname
+        self.token = token
+
+    @classmethod
+    def configured(cls):
+        # Do not inherit either secret in the OCR or browser subprocesses.
+        return cls(os.environ.pop("INGEST_URL"), os.environ.pop("INGEST_TOKEN"))
+
+    def post(self, endpoint, data):
+        if endpoint not in ("newsroom", "media-queue"):
+            raise ValueError("Unknown service")
+        conn = http.client.HTTPSConnection(self.host, timeout=170)
+        try:
+            body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            conn.request("POST", "/api/v1/admin/" + endpoint, body,
+                         {"Content-Type": "application/json", "x-ingest-token": self.token})
+            response = conn.getresponse()
+            if response.status != 200:
+                raise ApiError(response.status)
+            payload = json.loads(response.read(1024 * 1024))
+            if not isinstance(payload, dict):
+                raise ApiError(200)
+            return payload
+        except (OSError, ValueError, http.client.HTTPException):
+            raise ApiError(0) from None
+        finally:
+            conn.close()
