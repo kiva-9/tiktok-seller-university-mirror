@@ -3296,5 +3296,11 @@
     "modifiedIso": "2026-11-11T14:58:04.643000+00:00",
     "title": "Przewodnik po odwołaniach od naruszeń związanych z ryzykiem sprzedawcy",
     "fetchedAt": "2026-12-12T03:36:15.813889+00:00"
+  },
+  "PL|seller|feature|4191863377200918": {
+    "modified": 1796210911832,
+    "modifiedIso": "2026-12-02T11:28:31.832000+00:00",
+    "title": "Cennik wysyłki wewnątrz UE - Wysyłka przez platformę",
+    "fetchedAt": "2026-12-12T03:54:40.865131+00:00"
   }
 }
