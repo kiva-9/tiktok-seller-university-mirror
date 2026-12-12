@@ -178,7 +178,7 @@ def render_public_article(market: str, article: dict[str, Any]) -> dict[str, Any
                 if not response or not response.ok:
                     return None
                 body = page.locator("main article .converted-html")
-                body.wait_for(state="visible", timeout=25000)
+                body.wait_for(state="visible", timeout=45000)
                 title = normalize_inline(page.locator("main article h1").first.inner_text())
                 address = urlparse(page.url)
                 if (address.scheme != "https" or address.hostname != config["host"]
@@ -373,8 +373,17 @@ class Collector:
                 print(f"  ! detail {attempt}/3: {error}", file=sys.stderr)
             time.sleep(min(8, 0.8 * 2 ** (attempt - 1)))
         page = ((router or {}).get("loaderData") or {}).get("essay/page") or {}
-        if not page and article.get("name"):
-            page = render_public_article(market, article) or {}
+        if not page.get("knowledge_detail") and article.get("name"):
+            # Slow client-rendered tables can fail even after the document itself loaded.
+            # Retry in a new browser context. Never promote a shell or an unrelated title.
+            for attempt in range(3):
+                rendered = render_public_article(market, article)
+                if rendered and rendered.get("knowledge_content", "").strip():
+                    page = rendered
+                    break
+                if attempt < 2:
+                    print(f"  ! retry rendering {learning_id} ({attempt + 1}/2)", file=sys.stderr)
+                    time.sleep(2 ** (attempt + 1))
         detail = page.get("knowledge_detail") or {}
         learning = page.get("learning_info") or article
         html = page.get("knowledge_content") or ""

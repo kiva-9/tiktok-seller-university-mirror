@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "collector"))
 from collect import Collector, ExcludedListing, blank_editor
 from import_seed import upload
-from run_live_sync import sync_market
+from run_live_sync import sync_market, embedding_request
 
 
 class CollectorTests(unittest.TestCase):
@@ -33,11 +33,26 @@ class CollectorTests(unittest.TestCase):
         c = Collector(0)
         c.session.get = Mock(return_value=Mock(text="<html></html>"))
         article = {"learning_id": "42", "name": "Titel"}
-        render.return_value = {"knowledge_detail": {"knowledge_id": "42", "knowledge_name": "Titel"},
-                               "knowledge_content": "<h2>Termijn</h2><p>Een dag.</p>", "rendered": True}
+        render.side_effect = [None, {"knowledge_content": ""}, {"knowledge_detail": {"knowledge_id": "42", "knowledge_name": "Titel"},
+                               "knowledge_content": "<h2>Termijn</h2><p>Een dag.</p>", "rendered": True}]
         result = c.detail("NL", "seller", article, ["Test"], "policy")
         self.assertEqual(result["metadata"]["captureMode"], "rendered")
         self.assertIn("Een dag", result["markdown"])
+        self.assertEqual(render.call_count, 3)
+
+    @patch("run_live_sync.time.sleep")
+    @patch("run_live_sync.requests.post")
+    def test_temporary_embedding_failure_retries_without_overriding_budget(self, post, sleep):
+        retry = Mock(status_code=429, headers={"Retry-After": "11"})
+        retry.json.return_value = {"usage": {"remainingNeurons": 300}}
+        ok = Mock(status_code=200)
+        post.side_effect = [retry, ok]
+        self.assertIs(embedding_request("https://example.test", {}, 48), ok)
+        sleep.assert_called_once_with(11)
+        retry.json.return_value = {"usage": {"remainingNeurons": 0}}
+        post.side_effect = [retry]
+        self.assertIs(embedding_request("https://example.test", {}, 48), retry)
+        self.assertEqual(post.call_count, 3)
 
     def test_recursive_directory_and_pagination(self):
         c = Collector(delay=0)

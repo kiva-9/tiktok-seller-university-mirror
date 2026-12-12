@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -64,6 +65,32 @@ def sync_market(market: str, output_dir: Path, url: str, token: str, delay: floa
         print(f"{market}: confirmed {len(collector.seen)} listed documents", flush=True)
 
 
+def embedding_request(url: str, headers: dict[str, str], limit: int) -> requests.Response:
+    for attempt in range(3):
+        response = requests.post(
+            f"{url.rstrip('/')}/api/v1/admin/embeddings",
+            headers=headers, json={"limit": limit}, timeout=180,
+        )
+        if response.status_code not in (429, 502, 503, 504) or attempt == 2:
+            return response
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
+        # A disabled provider or exhausted daily budget needs no retry.
+        if response.status_code == 503 and payload.get("error"):
+            return response
+        if (payload.get("usage") or {}).get("remainingNeurons", 100) < 20:
+            return response
+        retry_after = response.headers.get("Retry-After", "")
+        delay = int(retry_after) if retry_after.isdigit() else 10 * 2 ** attempt
+        if delay > 120:
+            return response
+        print(f"Transient embedding response {response.status_code}, retrying in {delay}s", flush=True)
+        time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
 def main() -> None:
     ingest_url = os.getenv("INGEST_URL")
     token = os.getenv("INGEST_TOKEN")
@@ -101,16 +128,11 @@ def main() -> None:
     max_embedding_batches = int(os.getenv("EMBEDDING_BACKFILL_BATCHES", "600"))
     embedding_batch_size = int(os.getenv("EMBEDDING_BATCH_SIZE", "48"))
     for attempt in range(1, max_embedding_batches + 1):
-        response = requests.post(
-            f"{ingest_url.rstrip('/')}/api/v1/admin/embeddings",
-            headers=headers,
-            json={"limit": embedding_batch_size},
-            timeout=180,
-        )
+        response = embedding_request(ingest_url, headers, embedding_batch_size)
         if response.status_code in (429, 503):
             print(
-                f"Embedding backfill paused after {attempt - 1} batches: "
-                f"{response.json().get('reason', 'provider or budget unavailable')}",
+                f"::warning::Embedding backfill paused after {attempt - 1} batches "
+                f"(HTTP {response.status_code}, provider or budget unavailable)",
                 flush=True,
             )
             break
