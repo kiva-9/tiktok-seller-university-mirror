@@ -143,6 +143,8 @@ def extract_router_data(html: str) -> dict[str, Any] | None:
 
 class Collector:
     def __init__(self, delay: float = 0.8, timeout: int = 30):
+        self.seen: set[str] = set()
+        self.errors: list[str] = []
         self.delay = delay
         self.timeout = timeout
         self.session = requests.Session()
@@ -211,33 +213,31 @@ class Collector:
                 list_contents_limit=50,
             ),
         )
-        if not payload:
-            return []
-        contents = (payload.get("data") or {}).get("contents") or {}
+        contents = ((payload or {}).get("data") or {}).get("contents") or {}
         leaves: list[dict[str, Any]] = []
-        for parent in contents.get("sub_contents") or []:
-            children = parent.get("sub_contents") or []
+
+        def walk(item: dict[str, Any], path: list[str]) -> None:
+            current = [*path, item.get("content_name") or ""]
+            children = item.get("sub_contents") or []
             if children:
                 for child in children:
-                    leaves.append(
-                        {
-                            "id": child.get("content_id"),
-                            "path": [parent.get("content_name"), child.get("content_name")],
-                        }
-                    )
+                    walk(child, current)
+            elif item.get("content_id"):
+                leaves.append({"id": item["content_id"], "path": current})
             else:
-                leaves.append(
-                    {
-                        "id": parent.get("content_id"),
-                        "path": [parent.get("content_name")],
-                    }
-                )
-        return [leaf for leaf in leaves if leaf["id"]]
+                self.errors.append(f"{market}/{role}/{content_type}: invalid leaf {current}")
+
+        for parent in contents.get("sub_contents") or []:
+            walk(parent, [])
+        if not leaves:
+            self.errors.append(f"{market}/{role}/{content_type}: directory missing or empty")
+        return leaves
 
     def list_articles(
         self, market: str, role: str, content_type: str, content_id: int
     ) -> list[dict[str, Any]]:
         articles: list[dict[str, Any]] = []
+        identifiers: set[str] = set()
         page = 1
         limit = 50
         while True:
@@ -253,13 +253,29 @@ class Collector:
                     limit=limit,
                 ),
             )
-            if not payload:
+            location = f"{market}/{role}/{content_type}/{content_id} page {page}"
+            if not payload or not isinstance(payload.get("data"), dict):
+                self.errors.append(f"{location}: request failed")
                 break
-            data = payload.get("data") or {}
+            data = payload["data"]
             items = data.get("learning_info") or []
-            articles.extend(items)
-            total = int(data.get("total") or 0)
-            if not items or len(articles) >= total:
+            total = int(data["total"]) if data.get("total") is not None else None
+            if not items:
+                if (total is not None and len(identifiers) < total) or (total is None and page == 1):
+                    self.errors.append(f"{location}: incomplete list")
+                break
+            before = len(identifiers)
+            for item in items:
+                key = item.get("learning_id")
+                if not key:
+                    self.errors.append(f"{location}: missing article ID")
+                elif str(key) not in identifiers:
+                    identifiers.add(str(key))
+                    articles.append(item)
+            if len(identifiers) == before:
+                self.errors.append(f"{location}: repeated page")
+                break
+            if total is not None and total > 0 and len(identifiers) >= total:
                 break
             page += 1
             time.sleep(self.delay)
@@ -315,8 +331,15 @@ class Collector:
         applies = [
             code for code, lower in (("BR", "br"), ("NL", "nl"), ("PL", "pl")) if lower in raw_regions
         ]
-        if not applies:
-            applies = [market]
+        if raw_regions and market not in applies and not (
+            "global" in raw_regions or (market.lower() in EU_MARKETS and "eu" in raw_regions)
+        ):
+            return None
+        if market not in applies:
+            applies.append(market)
+        returned_id = learning.get("learning_id") or detail.get("knowledge_id")
+        if returned_id and str(returned_id) != str(learning_id):
+            return None
         modified = learning.get("modify_time") or detail.get("modify_time")
         created = learning.get("create_time") or detail.get("create_time")
         canonical = page.get("canonical_url") or (
@@ -373,6 +396,8 @@ class Collector:
                 state = json.loads(state_path.read_text(encoding="utf-8"))
             except json.JSONDecodeError:
                 print(f"State file is invalid: {state_path}", file=sys.stderr)
+        self.errors.clear()
+        self.seen.clear()
         output_path.touch(exist_ok=True)
         failure_path = output_path.with_suffix(".failures.jsonl")
         written = 0
@@ -414,6 +439,7 @@ class Collector:
                                         == modified_iso
                                     )
                                 ):
+                                    self.seen.add(source_id)
                                     continue
                                 record = self.detail(
                                     market, role, article, leaf["path"], content_type
@@ -443,6 +469,7 @@ class Collector:
                                             )
                                             + "\n"
                                         )
+                                    self.errors.append(f"{state_key}: detail failed")
                                     state.pop(state_key, None)
                                     state_path.write_text(
                                         json.dumps(state, ensure_ascii=False, indent=2),
@@ -453,6 +480,7 @@ class Collector:
                                     json.dumps(record, ensure_ascii=False) + "\n"
                                 )
                                 output.flush()
+                                self.seen.add(source_id)
                                 state[state_key] = {
                                     "modified": modified,
                                     "modifiedIso": record["sourceModifiedAt"],
@@ -485,6 +513,8 @@ def main() -> None:
         args.state,
     )
     print(f"Collected {count} live documents")
+    if collector.errors:
+        raise SystemExit(f"Incomplete collection ({len(collector.errors)} errors): {collector.errors[:8]}")
 
 
 if __name__ == "__main__":

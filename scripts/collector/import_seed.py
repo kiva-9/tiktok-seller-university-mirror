@@ -26,6 +26,45 @@ def batches(path: Path, size: int):
         yield batch
 
 
+def upload(seed: Path, url: str, token: str, batch_size: int = 20, start_batch: int = 1) -> dict[str, int]:
+    if batch_size <= 0 or start_batch <= 0:
+        raise ValueError("Batch size and first batch number must be positive")
+    endpoint = f"{url.rstrip('/')}/api/v1/admin/ingest"
+    totals = {"received": 0, "added": 0, "revised": 0, "unchanged": 0, "metadataOnly": 0, "failed": 0, "chunks": 0}
+    for index, records in enumerate(batches(seed, batch_size), start=1):
+        if index < start_batch:
+            continue
+        batch_id = f"seed_{time.strftime('%Y%m%d_%H%M%S')}_{index:04d}"
+        response = requests.post(
+            endpoint,
+            headers={"content-type": "application/json", "x-ingest-token": token},
+            json={"batchId": batch_id, "documents": records},
+            timeout=180,
+        )
+        print(f"Batch {index}: HTTP {response.status_code}", flush=True)
+        if not response.ok:
+            print(response.text[:2000], file=sys.stderr)
+            response.raise_for_status()
+        payload = response.json()
+        if (payload.get("status") != "succeeded" or payload.get("failed") != 0
+                or payload.get("received") != len(records)
+                or sum(payload.get(key, 0) for key in ("added", "revised", "metadataOnly", "unchanged")) != len(records)):
+            raise RuntimeError(f"Batch {index} incomplete. {payload.get('errors', [])[:3]}")
+        for key in totals:
+            totals[key] += int(payload.get(key) or 0)
+        print(
+            "  "
+            + " ".join(
+                f"{key}={payload.get(key, 0)}"
+                for key in ("added", "revised", "unchanged", "failed", "chunks")
+            ),
+            flush=True,
+        )
+        time.sleep(0.15)
+    print("TOTAL", totals)
+    return totals
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=Path, default=Path("work/seed.ndjson"))
@@ -42,38 +81,7 @@ def main() -> None:
     if not args.token:
         raise SystemExit("Set INGEST_TOKEN or pass --token.")
 
-    endpoint = f"{args.url.rstrip('/')}/api/v1/admin/ingest"
-    totals = {"received": 0, "added": 0, "revised": 0, "unchanged": 0, "failed": 0, "chunks": 0}
-    for index, records in enumerate(batches(args.seed, args.batch_size), start=1):
-        if index < args.start_batch:
-            continue
-        batch_id = f"seed_{time.strftime('%Y%m%d_%H%M%S')}_{index:04d}"
-        response = requests.post(
-            endpoint,
-            headers={"content-type": "application/json", "x-ingest-token": args.token},
-            json={"batchId": batch_id, "documents": records},
-            timeout=180,
-        )
-        print(f"Batch {index}: HTTP {response.status_code}", flush=True)
-        if not response.ok:
-            print(response.text[:2000], file=sys.stderr)
-            response.raise_for_status()
-        payload = response.json()
-        for key in totals:
-            totals[key] += int(payload.get(key) or 0)
-        print(
-            "  "
-            + " ".join(
-                f"{key}={payload.get(key, 0)}"
-                for key in ("added", "revised", "unchanged", "failed", "chunks")
-            ),
-            flush=True,
-        )
-        time.sleep(0.15)
-    print("TOTAL", totals)
-    if args.clear_on_success and totals["failed"] == 0:
-        args.seed.write_text("", encoding="utf-8")
-        print(f"Cleared successfully imported seed: {args.seed}")
+    totals = upload(args.seed, args.url, args.token, args.batch_size, args.start_batch)
     if totals["failed"] == 0 and args.finalize_markets:
         response = requests.post(
             f"{args.url.rstrip('/')}/api/v1/admin/sync",
@@ -91,6 +99,9 @@ def main() -> None:
         )
         response.raise_for_status()
         print("FINALIZED", response.json())
+    if args.clear_on_success:
+        args.seed.write_text("", encoding="utf-8")
+        print(f"Cleared successfully imported seed: {args.seed}")
 
 
 if __name__ == "__main__":

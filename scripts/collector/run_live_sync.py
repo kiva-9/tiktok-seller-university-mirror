@@ -4,28 +4,61 @@
 Required environment:
   INGEST_URL   e.g. https://tiktok-academy-evidence.kiva-9.chatgpt.site
   INGEST_TOKEN project-level ingestion credential
-
-Optional:
-  SITES_DAILY_INGEST_BUDGET maximum documents emitted per market and run.
 """
 
 from __future__ import annotations
 
+import json
 import os
-import subprocess
-import sys
+import shutil
+import tempfile
 from pathlib import Path
+from uuid import uuid4
 
 import requests
 
+from collect import Collector, MARKET_CONFIG
+from import_seed import upload
+
 ROOT = Path(__file__).resolve().parents[2]
-COLLECTOR = ROOT / "scripts" / "collector" / "collect.py"
-IMPORTER = ROOT / "scripts" / "collector" / "import_seed.py"
 
 
-def run(command: list[str], env: dict[str, str] | None = None) -> None:
-    print("+", " ".join(command), flush=True)
-    subprocess.run(command, cwd=ROOT, env=env, check=True)
+def sync_market(market: str, output_dir: Path, url: str, token: str, delay: float) -> None:
+    if market not in MARKET_CONFIG:
+        raise ValueError(f"Unsupported market {market}")
+    cursor = output_dir / f"sync-{market.lower()}.state.json"
+    # Actions persists cursors even on workflow failure. Only promote an acknowledged snapshot.
+    with tempfile.TemporaryDirectory(dir=output_dir) as staging:
+        candidate = Path(staging) / cursor.name
+        seed = Path(staging) / "capture.ndjson"
+        if cursor.exists():
+            shutil.copyfile(cursor, candidate)
+        collector = Collector(delay=delay)
+        collector.collect_sources([market], "all", seed, candidate)
+        totals = upload(seed, url, token, batch_size=6)
+        complete = not collector.errors and bool(collector.seen)
+        response = requests.post(
+            f"{url.rstrip('/')}/api/v1/admin/sync",
+            headers={"x-ingest-token": token},
+            json={"batchId": f"scan_{uuid4().hex}", "markets": [market],
+                  "counts": {**totals, "captureErrors": len(collector.errors)},
+                  "seenIds": sorted(collector.seen), "complete": complete},
+            timeout=90,
+        )
+        response.raise_for_status()
+        result = response.json()
+        if result.get("markets") != [market] or not isinstance(result.get("complete"), bool):
+            raise RuntimeError(f"{market}: invalid manifest acknowledgement")
+        missing = set(result.get("missingIds", []))
+        if missing and candidate.exists():
+            state = json.loads(candidate.read_text(encoding="utf-8"))
+            state = {key: row for key, row in state.items() if key.split("|")[-1] not in missing}
+            candidate.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+        if candidate.exists():
+            candidate.replace(cursor)
+        if not complete or missing or result.get("complete") is not True:
+            raise RuntimeError(f"{market}: incomplete capture, {len(missing)} missing records. {collector.errors[:8]}")
+        print(f"{market}: confirmed {len(collector.seen)} listed documents", flush=True)
 
 
 def main() -> None:
@@ -37,46 +70,32 @@ def main() -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     delay = os.getenv("CAPTURE_DELAY_SECONDS", "0.65")
     markets = [item.strip().upper() for item in os.getenv("MARKETS", "BR,NL,PL").split(",") if item.strip()]
-    for market in markets:
-        seed = output_dir / f"sync-{market.lower()}.ndjson"
-        run(
-            [
-                sys.executable,
-                str(COLLECTOR),
-                "--markets",
-                market,
-                "--mode",
-                "all",
-                "--delay",
-                delay,
-                "--output",
-                str(seed),
-            ]
-        )
-        if seed.exists() and seed.stat().st_size > 0:
-            run(
-                [
-                    sys.executable,
-                    str(IMPORTER),
-                    "--seed",
-                    str(seed),
-                    "--url",
-                    ingest_url,
-                    "--batch-size",
-                    "20",
-                    "--clear-on-success",
-                    "--finalize-markets",
-                    market,
-                ],
-                env={**os.environ, "INGEST_TOKEN": token},
-            )
-        else:
-            print(f"{market}: no new or changed documents", flush=True)
+    failures = []
+    for market in dict.fromkeys(markets):
+        try:
+            sync_market(market, output_dir, ingest_url, token, float(delay))
+        except Exception as error:
+            failures.append(market)
+            print(f"Sync failed for {market}: {error}", flush=True)
     headers = {
         "content-type": "application/json",
         "x-ingest-token": token,
     }
-    max_embedding_batches = int(os.getenv("EMBEDDING_BACKFILL_BATCHES", "120"))
+    indexed = 0
+    for attempt in range(400):
+        response = requests.post(
+            f"{ingest_url.rstrip('/')}/api/v1/admin/reindex",
+            headers=headers, json={}, timeout=180,
+        )
+        response.raise_for_status()
+        processed = int(response.json()["processed"])
+        if not processed:
+            break
+        indexed += processed
+        if attempt % 10 == 0:
+            print(f"Reindexed {indexed} documents", flush=True)
+    print(f"Index maintenance: {indexed} documents", flush=True)
+    max_embedding_batches = int(os.getenv("EMBEDDING_BACKFILL_BATCHES", "360"))
     embedding_batch_size = int(os.getenv("EMBEDDING_BATCH_SIZE", "100"))
     for attempt in range(1, max_embedding_batches + 1):
         response = requests.post(
@@ -101,6 +120,8 @@ def main() -> None:
         )
         if not result.get("processed"):
             break
+    if failures:
+        raise SystemExit(f"Incomplete markets: {', '.join(failures)}")
 
 
 if __name__ == "__main__":

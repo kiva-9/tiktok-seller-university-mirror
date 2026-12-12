@@ -24,7 +24,18 @@ new or changed detail pages, validates Market / role / content-type / language,
 and posts evidence to the Site ingestion API.
 
 Incremental cursors are stored under `academy-sync/runtime/sync-*.state.json`.
-Pending NDJSON and failure logs are temporary and ignored by Git.
+Production runs stage NDJSON and cursor changes in a temporary directory.
+The durable cursor advances only after the server acknowledges ingestion and the
+market manifest. An unchanged scan still confirms listed IDs. Missing and failed
+articles are retried without deleting old versions. A partial scan fails the job
+after other markets have had a chance to sync.
+
+After capture the job calls the authenticated index maintenance and embedding
+endpoints. The server can rebuild old chunks and reuse existing embedding vectors.
+Unavailable embedding capacity does not invalidate the keyword index.
+
+Run `python -m unittest discover -s tests` to check directory traversal, partial
+responses, per-market manifests and cursor behavior without accessing live data.
 
 ## Manual run
 
