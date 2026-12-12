@@ -9,7 +9,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: academy-videos
+  # One manual catch-up can run alongside the scheduled job. The private
+  # queue limits all runners together and leases any given video only once.
+  group: academy-videos-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
