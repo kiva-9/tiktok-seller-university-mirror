@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
+import shutil
 import re
 import sys
 import time
@@ -17,7 +17,7 @@ import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -141,8 +141,65 @@ def extract_router_data(html: str) -> dict[str, Any] | None:
         return None
 
 
+def blank_editor(raw: str | None) -> bool:
+    """An empty editor delta is a placeholder. Unknown encodings must stay retryable."""
+    if not raw or not raw.strip():
+        return True
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return False
+    if not isinstance(data, dict) or data.get("attachments") or not data.get("deltas"):
+        return False
+    return all(
+        isinstance(op.get("insert"), str) and not op["insert"].strip()
+        for zone in data["deltas"].values() for op in zone["ops"]
+    )
+
+
+class ExcludedListing(Exception):
+    """The directory lists an out-of-scope page or a verified empty placeholder."""
+
+
+def render_public_article(market: str, article: dict[str, Any]) -> dict[str, Any] | None:
+    """Read the rendered article on official pages that only serve an empty HTML shell."""
+    from playwright.sync_api import Error as BrowserError, sync_playwright
+
+    config = MARKET_CONFIG[market]
+    article_id = str(article["learning_id"])
+    params = urlencode({"knowledge_id": article_id, "lang": config["locale"]})
+    url = f"https://{config['host']}/university/essay?{params}"
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=shutil.which("google-chrome"))
+            try:
+                page = browser.new_page(locale=config["locale"])
+                response = page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                if not response or not response.ok:
+                    return None
+                body = page.locator("main article .converted-html")
+                body.wait_for(state="visible", timeout=25000)
+                title = normalize_inline(page.locator("main article h1").first.inner_text())
+                address = urlparse(page.url)
+                if (address.scheme != "https" or address.hostname != config["host"]
+                        or parse_qs(address.query).get("knowledge_id") != [article_id]
+                        or not title or title != normalize_inline(article.get("name") or "")):
+                    return None
+                return {
+                    "knowledge_detail": {"knowledge_id": article_id, "knowledge_name": title},
+                    "learning_info": article, "knowledge_content": body.inner_html(),
+                    "canonical_url": url, "rendered": True,
+                }
+            finally:
+                browser.close()
+    except BrowserError as error:
+        print(f"  ! rendered article {article_id}: {type(error).__name__}", file=sys.stderr)
+        return None
+
+
 class Collector:
     def __init__(self, delay: float = 0.8, timeout: int = 30):
+        self.excluded: dict[str, str] = {}
         self.seen: set[str] = set()
         self.errors: list[str] = []
         self.delay = delay
@@ -315,16 +372,16 @@ class Collector:
             except requests.RequestException as error:
                 print(f"  ! detail {attempt}/3: {error}", file=sys.stderr)
             time.sleep(min(8, 0.8 * 2 ** (attempt - 1)))
-        if not router:
-            return None
-        page = (router.get("loaderData") or {}).get("essay/page") or {}
+        page = ((router or {}).get("loaderData") or {}).get("essay/page") or {}
+        if not page and article.get("name"):
+            page = render_public_article(market, article) or {}
         detail = page.get("knowledge_detail") or {}
         learning = page.get("learning_info") or article
         html = page.get("knowledge_content") or ""
-        if not detail or not html:
+        if not detail:
             return None
-        markdown, media = html_to_markdown(html)
-        if not markdown:
+        if any(str(item) != str(learning_id) for item in
+               (learning.get("learning_id"), detail.get("knowledge_id")) if item):
             return None
         country_scope = page.get("country_scope_info") or {}
         raw_regions = [str(item).lower() for item in country_scope.get("region") or []]
@@ -334,12 +391,21 @@ class Collector:
         if raw_regions and market not in applies and not (
             "global" in raw_regions or (market.lower() in EU_MARKETS and "eu" in raw_regions)
         ):
-            return None
+            raise ExcludedListing("outsideMarket")
         if market not in applies:
             applies.append(market)
-        returned_id = learning.get("learning_id") or detail.get("knowledge_id")
-        if returned_id and str(returned_id) != str(learning_id):
-            return None
+        markdown, media = html_to_markdown(html)
+        if not markdown:
+            plain = (detail.get("knowledge_plain_content") or "").strip()
+            if plain:
+                markdown = plain
+            elif (not page.get("rendered") and detail.get("knowledge_id")
+                  and "knowledge_content" in detail and "knowledge_plain_content" in detail
+                  and blank_editor(detail["knowledge_content"])
+                  and not media and not re.search(r"<(?:img|video|iframe|audio)\b", html, re.I)):
+                raise ExcludedListing("emptyListing")
+            else:
+                return None
         modified = learning.get("modify_time") or detail.get("modify_time")
         created = learning.get("create_time") or detail.get("create_time")
         canonical = page.get("canonical_url") or (
@@ -373,6 +439,7 @@ class Collector:
             "sourceStatus": "active",
             "media": media,
             "metadata": {
+                "captureMode": "rendered" if page.get("rendered") else "static",
                 "sourceTags": source_tags,
                 "inferredRoles": sorted(inferred_roles),
                 "scopeText": country_scope.get("tag_text"),
@@ -398,6 +465,7 @@ class Collector:
                 print(f"State file is invalid: {state_path}", file=sys.stderr)
         self.errors.clear()
         self.seen.clear()
+        self.excluded.clear()
         output_path.touch(exist_ok=True)
         failure_path = output_path.with_suffix(".failures.jsonl")
         written = 0
@@ -441,10 +509,15 @@ class Collector:
                                 ):
                                     self.seen.add(source_id)
                                     continue
-                                record = self.detail(
-                                    market, role, article, leaf["path"], content_type
-                                )
-                                time.sleep(self.delay)
+                                try:
+                                    record = self.detail(market, role, article, leaf["path"], content_type)
+                                except ExcludedListing as excluded:
+                                    self.excluded[state_key] = str(excluded)
+                                    print(f"    {excluded}: {source_id}", flush=True)
+                                    # Do not mark this as captured. Check for new content on every run.
+                                    continue
+                                finally:
+                                    time.sleep(self.delay)
                                 if not record:
                                     print(
                                         f"    ! failed {article.get('learning_id')}",

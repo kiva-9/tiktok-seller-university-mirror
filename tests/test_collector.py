@@ -6,12 +6,39 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "collector"))
-from collect import Collector
+from collect import Collector, ExcludedListing, blank_editor
 from import_seed import upload
 from run_live_sync import sync_market
 
 
 class CollectorTests(unittest.TestCase):
+    def test_no_blank_or_foreign_evidence(self):
+        empty = {"deltas": {"0": {"ops": [{"insert": "\n"}]}}, "attachments": []}
+        self.assertTrue(blank_editor(json.dumps(empty)))
+        self.assertFalse(blank_editor(json.dumps({**empty, "attachments": ["video"]})))
+        self.assertFalse(blank_editor("unrecognized payload"))
+        c = Collector(0)
+        c.session.get = Mock(return_value=Mock(text="static"))
+        for regions, reason in [(["nl", "pl"], "emptyListing"), (["fr"], "outsideMarket")]:
+            page = {"knowledge_detail": {"knowledge_id": "42", "knowledge_content": json.dumps(empty),
+                                          "knowledge_plain_content": ""},
+                    "country_scope_info": {"region": regions}}
+            with patch("collect.extract_router_data", return_value={"loaderData": {"essay/page": page}}):
+                with self.assertRaisesRegex(ExcludedListing, reason):
+                    c.detail("NL", "seller", {"learning_id": "42"}, [], "feature")
+
+    @patch("collect.render_public_article")
+    @patch("collect.time.sleep")
+    def test_render_fallback_for_client_side_article(self, sleep, render):
+        c = Collector(0)
+        c.session.get = Mock(return_value=Mock(text="<html></html>"))
+        article = {"learning_id": "42", "name": "Titel"}
+        render.return_value = {"knowledge_detail": {"knowledge_id": "42", "knowledge_name": "Titel"},
+                               "knowledge_content": "<h2>Termijn</h2><p>Een dag.</p>", "rendered": True}
+        result = c.detail("NL", "seller", article, ["Test"], "policy")
+        self.assertEqual(result["metadata"]["captureMode"], "rendered")
+        self.assertIn("Een dag", result["markdown"])
+
     def test_recursive_directory_and_pagination(self):
         c = Collector(delay=0)
         c.get_json = Mock(return_value={"data": {"contents": {"sub_contents": [
@@ -30,7 +57,7 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(c.errors, [])
 
     def test_incomplete_page_and_repeated_page(self):
-        for last in (None, {"data": {"learning_info": [] , "total": 2}},
+        for last in (None, {"data": {"learning_info": [], "total": 2}},
                      {"data": {"learning_info": [{"learning_id": "1"}], "total": 2}}):
             c = Collector(0)
             c.get_json = Mock(side_effect=[

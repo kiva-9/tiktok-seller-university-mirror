@@ -37,11 +37,14 @@ def sync_market(market: str, output_dir: Path, url: str, token: str, delay: floa
         collector.collect_sources([market], "all", seed, candidate)
         totals = upload(seed, url, token, batch_size=6)
         complete = not collector.errors and bool(collector.seen)
+        exclusions = list(collector.excluded.values())
         response = requests.post(
             f"{url.rstrip('/')}/api/v1/admin/sync",
             headers={"x-ingest-token": token},
             json={"batchId": f"scan_{uuid4().hex}", "markets": [market],
-                  "counts": {**totals, "captureErrors": len(collector.errors)},
+                  "counts": {**totals, "captureErrors": len(collector.errors),
+                             "outsideMarket": exclusions.count("outsideMarket"),
+                             "emptyListing": exclusions.count("emptyListing")},
                   "seenIds": sorted(collector.seen), "complete": complete},
             timeout=90,
         )
@@ -95,8 +98,8 @@ def main() -> None:
         if attempt % 10 == 0:
             print(f"Reindexed {indexed} documents", flush=True)
     print(f"Index maintenance: {indexed} documents", flush=True)
-    max_embedding_batches = int(os.getenv("EMBEDDING_BACKFILL_BATCHES", "360"))
-    embedding_batch_size = int(os.getenv("EMBEDDING_BATCH_SIZE", "100"))
+    max_embedding_batches = int(os.getenv("EMBEDDING_BACKFILL_BATCHES", "600"))
+    embedding_batch_size = int(os.getenv("EMBEDDING_BATCH_SIZE", "48"))
     for attempt in range(1, max_embedding_batches + 1):
         response = requests.post(
             f"{ingest_url.rstrip('/')}/api/v1/admin/embeddings",

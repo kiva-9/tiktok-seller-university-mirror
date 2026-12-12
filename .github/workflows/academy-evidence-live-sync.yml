@@ -30,6 +30,8 @@ jobs:
           cache-dependency-path: requirements-academy.txt
       - name: Install collector dependencies
         run: pip install -r requirements-academy.txt
+      - name: Ensure a browser is available for client-rendered articles
+        run: command -v google-chrome || python -m playwright install --with-deps chromium
       - name: Check collector invariants
         run: python -m unittest discover -s tests
       - name: Capture official Academy sources and ingest

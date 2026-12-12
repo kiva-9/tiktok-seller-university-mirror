@@ -30,6 +30,12 @@ market manifest. An unchanged scan still confirms listed IDs. Missing and failed
 articles are retried without deleting old versions. A partial scan fails the job
 after other markets have had a chance to sync.
 
+The collector uses the article DOM for client-rendered pages only. GitHub runners
+use installed Google Chrome. For local captures without Chrome, install the
+Playwright browser with `python -m playwright install chromium`. Empty editor
+placeholders and explicit foreign-only listings are counted separately and
+rechecked next run. They cannot become evidence.
+
 After capture the job calls the authenticated index maintenance and embedding
 endpoints. The server can rebuild old chunks and reuse existing embedding vectors.
 Unavailable embedding capacity does not invalidate the keyword index.
