@@ -95,14 +95,27 @@ class Site:
         # Do not inherit either secret in the OCR or browser subprocesses.
         return cls(os.environ.pop("INGEST_URL"), os.environ.pop("INGEST_TOKEN"))
 
-    def post(self, endpoint, data):
+    def post(self, endpoint, data, *, original=None):
         if endpoint not in ("newsroom", "media-queue"):
             raise ValueError("Unknown service")
+        if original is not None and (endpoint != "media-queue" or data.get("action") != "report"
+                                     or "original" in data or not isinstance(original, bytes)):
+            raise ValueError("Binary content is for image reports only")
+        path = "/api/v1/admin/" + endpoint
         conn = http.client.HTTPSConnection(self.host, timeout=170)
         try:
             body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-            conn.request("POST", "/api/v1/admin/" + endpoint, body,
-                         {"Content-Type": "application/json", "x-ingest-token": self.token})
+            content_type = "application/json"
+            if original is not None:
+                # Requests only frames the two form fields locally. The authenticated
+                # connection is always the same pinned, non-redirecting Site client.
+                form = requests.Request(
+                    "POST", f"https://{self.host}{path}", data={"payload": body},
+                    files={"original": ("original.bin", original, "application/octet-stream")},
+                ).prepare()
+                body, content_type = form.body, form.headers["Content-Type"]
+            conn.request("POST", path, body,
+                         {"Content-Type": content_type, "x-ingest-token": self.token})
             response = conn.getresponse()
             if response.status != 200:
                 raise ApiError(response.status)

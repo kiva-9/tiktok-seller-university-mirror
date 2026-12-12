@@ -25,7 +25,8 @@ from collect import MARKET_CONFIG, ROLES, extract_router_data, html_to_markdown
 from public_queue import ApiError, CaptureError, Site, download, https_parts, image_url
 from run_newsroom import canonical, parse_article
 
-ORIGINAL_BYTES = 8 * 1024 * 1024
+ORIGINAL_BYTES = 20 * 1024 * 1024
+JSON_ORIGINAL_BYTES = 8 * 1024 * 1024
 PREVIEW_BYTES = 1_600_000
 MAX_PIXELS = 32_000_000
 LANGS = {"BR": "por+eng", "NL": "nld+eng", "PL": "pol+eng"}
@@ -204,20 +205,27 @@ def process_item(site, item):
             or not isinstance(item.get("lease"), str) or not item["id"] or not item["lease"]):
         raise ApiError(200)
     payload = {"id": item["id"], "lease": item["lease"]}
+    binary = None
     try:
         original = fetch_original(item)
         jpeg, width, height = preview(original)
         text, confidence = ocr(jpeg, LANGS[item["market"]])
-        payload.update(action="report", original=base64.b64encode(original).decode("ascii"),
-                       preview=base64.b64encode(jpeg).decode("ascii"),
+        payload.update(action="report", preview=base64.b64encode(jpeg).decode("ascii"),
                        ocr=text, confidence=confidence, width=width, height=height)
+        if len(original) > JSON_ORIGINAL_BYTES:
+            binary = original
+        else:
+            payload["original"] = base64.b64encode(original).decode("ascii")
     except CaptureError as exc:
         payload.update(action="fail", reason=exc.reason)
     except (KeyError, ValueError, TypeError, AttributeError, OSError):
         payload.update(action="fail", reason="invalid")
     # Never resubmit uncertain reports. The server owns lease recovery and retry limits.
     try:
-        response = site.post("media-queue", payload)
+        if binary is not None:
+            response = site.post("media-queue", payload, original=binary)
+        else:
+            response = site.post("media-queue", payload)
     except ApiError as exc:
         if exc.status == 409:
             return "retry"  # Another worker now holds this lease.
@@ -249,8 +257,9 @@ def run(site, duration=23 * 60):
                     stop.wait(6)
                     continue
                 if state == "scanning":
+                    idle = 0
                     scans += 1
-                    if scans > 100:
+                    if scans > 240:
                         return "deferred"
                     stop.wait(0.35)
                     continue

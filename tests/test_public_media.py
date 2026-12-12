@@ -30,6 +30,24 @@ def image_bytes(fmt="PNG", size=(2448, 1250)):
 
 
 class TransportTests(unittest.TestCase):
+    @patch("public_queue.requests.Session.send")
+    @patch("public_queue.http.client.HTTPSConnection")
+    def test_binary_report_only_to_original_site_never_follows_redirects(self, connect, send):
+        site = transport.Site(ORIGIN, "unit-credential")
+        with self.assertRaises(ValueError):
+            site.post("newsroom", {"action": "ingest"}, original=b"data")
+        with self.assertRaises(ValueError):
+            site.post("media-queue", {"action": "report", "original": "duplicate"}, original=b"data")
+        connect.assert_not_called()
+        response = connect.return_value.getresponse.return_value
+        response.status = 307
+        with self.assertRaises(transport.ApiError):
+            site.post("media-queue", {"action": "report"}, original=b"data")
+        send.assert_not_called()
+        connect.assert_called_once_with("workspace.member.chatgpt.site", timeout=170)
+        connect.return_value.request.assert_called_once()
+        response.read.assert_not_called()
+
     def test_only_fixed_site_https_origin_accepts_credential(self):
         for bad in ("http://workspace.member.chatgpt.site", "https://chatgpt.site.example.com",
                     ORIGIN + ".attacker.invalid", ORIGIN + "/path", ORIGIN + "#anchor",
@@ -76,6 +94,52 @@ class TransportTests(unittest.TestCase):
 
 
 class ImageTests(unittest.TestCase):
+    @patch("public_queue.http.client.HTTPSConnection")
+    @patch("run_media_queue.ocr", return_value=("Opłata 2% · 条件", 94.5))
+    @patch("run_media_queue.download")
+    def test_large_png_roundtrip_multipart_original_and_utf8_payload(self, get, ocr, connect):
+        buf = io.BytesIO()
+        Image.new("RGB", (1888, 1800), "white").save(buf, "PNG", compress_level=0)
+        raw = buf.getvalue()
+        self.assertGreater(len(raw), 8 * 1024 * 1024)
+        get.return_value = raw
+        conn = connect.return_value
+        conn.getresponse.return_value.status = 200
+        conn.getresponse.return_value.read.return_value = b'{"state":"processed"}'
+        self.assertEqual(media.process_item(transport.Site(ORIGIN, "unit-token"), ITEM), "processed")
+        get.assert_called_once_with(URL, image=True, maximum=20 * 1024 * 1024)
+        method, path, body, headers = conn.request.call_args.args
+        self.assertEqual((method, path), ("POST", "/api/v1/admin/media-queue"))
+        self.assertEqual(headers["x-ingest-token"], "unit-token")
+        mime, boundary = headers["Content-Type"].split("; boundary=")
+        self.assertEqual(mime, "multipart/form-data")
+        _, description, binary, end = body.split(b"--" + boundary.encode("ascii"))
+        self.assertEqual(end, b"--\r\n")
+        self.assertIn(b'name="payload"\r\n\r\n', description)
+        data = json.loads(description.split(b"\r\n\r\n", 1)[1].decode("utf-8"))
+        self.assertNotIn("original", data)
+        self.assertEqual(data["ocr"], "Opłata 2% · 条件")
+        self.assertEqual((data["width"], data["height"]), (1888, 1800))
+        self.assertEqual((data["action"], data["id"], data["lease"]), ("report", ITEM["id"], ITEM["lease"]))
+        self.assertTrue(base64.b64decode(data["preview"]).startswith(b"\xff\xd8"))
+        self.assertIn(b'name="original"; filename="original.bin"', binary)
+        self.assertEqual(binary.split(b"\r\n\r\n", 1)[1][:-2], raw)
+
+    @patch("run_media_queue.ocr", return_value=("text", 99))
+    @patch("run_media_queue.fetch_original")
+    def test_threshold_keeps_json_and_over_limit_releases_job(self, fetch, ocr):
+        site = Mock()
+        site.post.return_value = {"state": "processed"}
+        png = image_bytes("PNG", (20, 30))
+        fetch.return_value = png.ljust(8 * 1024 * 1024, b"\0")
+        self.assertEqual(media.process_item(site, ITEM), "processed")
+        self.assertFalse(site.post.call_args.kwargs)
+        self.assertEqual(base64.b64decode(site.post.call_args.args[1]["original"]), fetch.return_value)
+        fetch.return_value = png.ljust(20 * 1024 * 1024 + 1, b"\0")
+        self.assertEqual(media.process_item(site, ITEM), "size")
+        site.post.assert_called_with("media-queue",
+            {"action": "fail", "id": ITEM["id"], "lease": ITEM["lease"], "reason": "size"})
+
     def test_lazy_images_prefer_visible_asset(self):
         raw = (f'<img src="data:image/gif;base64,AA" data-src="{URL}">'
                f'<picture><source srcset="{URL} 1x, {URL}2 2x"><img></picture>')
@@ -190,3 +254,18 @@ class ImageTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(media.run(Fake(), duration=7), "complete")
         self.assertEqual(process.call_count, 1)
+
+    @patch("run_media_queue.threading.Event.wait", return_value=False)
+    @patch("run_media_queue.concurrent.futures.ThreadPoolExecutor")
+    def test_first_full_scan_renews_idle_counter_and_is_bounded(self, pool, wait):
+        pool.return_value.__enter__.return_value.map.side_effect = lambda worker, _: [worker(0)]
+        site = Mock()
+        states = (["waiting"] * 15 + ["scanning"] * 120 + ["waiting"] * 15
+                  + ["scanning"] * 120 + ["complete"])
+        site.post.side_effect = [{"state": state} for state in states]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(media.run(site), "complete")
+            site.post.reset_mock()
+            site.post.side_effect = [{"state": "scanning"}] * 241
+            self.assertEqual(media.run(site), "deferred")
+            self.assertEqual(site.post.call_count, 241)
