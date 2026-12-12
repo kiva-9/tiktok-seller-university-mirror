@@ -76,6 +76,21 @@ class PressTests(unittest.TestCase):
             with self.assertRaises(CaptureError):
                 news.parse_article("NL", url, raw)
 
+    def test_single_mentions_need_a_real_shop_connection(self):
+        def release(market, title, paragraph):
+            return news.relevant(market, {
+                "region": news.REGIONS[market], "tags": ["news"], "title": title,
+                "id": "conference", "content": paragraph,
+            })
+        self.assertFalse(release("NL", "Festival", "<p>Er waren vele stands, waaronder TikTok Shop.</p>"))
+        self.assertFalse(release("BR", "Shop conference", "<p>Loja local.</p>"))
+        self.assertTrue(release("BR", "Shop conference", "<p>Conheça o TikTok Shop.</p>"))
+        self.assertTrue(release("BR", "Atualização", "<p>Essa política também se estende ao TikTok Shop.</p>"))
+        self.assertTrue(release("NL", "Adverteerders", "<p>Wij breiden GMV Max uit voor TikTok Shop.</p>"))
+        self.assertTrue(release("PL", "Bezpieczeństwo", "<h3>Zasady TikTok Shop</h3><p>Nowe zasady.</p>"))
+        self.assertTrue(release("PL", "Reguły", "<p>Nowe zasady od 1 stycznia dotyczą również TikTok Shop.</p>"))
+        self.assertTrue(release("NL", "Report", "<p>Over TikTok Shop.</p><p>Meer over TikTok Shop.</p>"))
+
     def test_listing_extracts_only_local_articles_and_removes_duplicates(self):
         listing = ('<html lang="pl-PL"><a href="/launch?lang=pl-PL">PL</a>'
                    '<a href="/launch/?lang=pl-PL">PL</a><a href="/other?lang=nl-NL">NL</a>'
@@ -83,6 +98,29 @@ class PressTests(unittest.TestCase):
         self.assertEqual(news.listing_links("PL", listing), [news.article_url("PL", "launch")])
         with self.assertRaises(CaptureError):
             news.listing_links("BR", listing)
+
+    def test_waits_for_actual_story_cards_and_only_clicks_available_native_paging(self):
+        page = Mock()
+        cards = page.locator.return_value
+        cards.count.side_effect = [9, 18, 27]
+        button = page.get_by_role.return_value
+        button.is_visible.side_effect = [True, True, False]
+        news.expand_news(page, "PL")
+        selector = page.locator.call_args.args[0]
+        self.assertIn("main section li", selector)
+        self.assertIn(':not([href^="/?"])', selector)
+        page.get_by_role.assert_called_once_with("button", name="Załaduj więcej", exact=True)
+        cards.first.wait_for.assert_called_once()
+        self.assertEqual([c.args[0] for c in cards.nth.call_args_list], [9, 18])
+        self.assertEqual(button.click.call_count, 2)
+
+    def test_a_never_ending_news_feed_is_bounded(self):
+        for market in news.REGIONS:
+            page = Mock()
+            page.locator.return_value.count.return_value = 8
+            page.get_by_role.return_value.is_visible.return_value = True
+            news.expand_news(page, market)
+            self.assertEqual(page.get_by_role.return_value.click.call_count, news.CARD_PAGES - 1)
 
     @patch("run_newsroom.sitemap_urls")
     @patch("run_newsroom.get_page")

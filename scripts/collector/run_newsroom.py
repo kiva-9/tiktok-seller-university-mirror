@@ -33,9 +33,18 @@ ARCHIVE = {
     "PL": ("tiktok-shop-wystartowa-w-polsce",),
 }
 SHOP = re.compile(r"(?<![\w])tiktok[\s-]*shop(?![\w])", re.I)
+SHOP_SCOPE = re.compile(
+    r"\b(?:GMV\s+Max|Seller\s+Center|Shop\s+Ads|"
+    r"se\s+(?:estend\w*|aplica\w*)|aplica\w*-se|n[aã]o\s+permit\w*|proibid\w*|"
+    r"geld[et]\w*\s+(?:ook\s+)?voor|(?:van\s+)?toepassing\s+op|verboden|"
+    r"dotycz\w*|obowiązuj\w*|zabronion\w*|zakazan\w*|"
+    r"appl(?:ies|y)\s+to|prohibited)\b", re.I)
 SLUG = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,239}")
 BLOG = re.compile(r"(?:^|[\W_])blogs?(?:$|[\W_])", re.I)
 HOME = "https://" + NEWS_HOST + "/"
+MORE = {"BR": "Carregar mais", "NL": "Meer laden", "PL": "Załaduj więcej"}
+CARD_PAGES = 6  # Initial screen plus five visible "load more" requests.
+DISCOVERY_LIMIT = 64
 
 
 def locale(market):
@@ -79,10 +88,27 @@ def loader_data(html, market):
 def relevant(market, item):
     tags = item.get("tags") or []
     title = item.get("title") or ""
-    text = BeautifulSoup(item.get("content") or "", "html.parser").get_text(" ", strip=True)
-    return (item.get("region") == REGIONS[market] and isinstance(tags, list)
-            and "news" in tags and not any(BLOG.search(str(tag)) for tag in tags)
-            and not BLOG.search(title) and bool(SHOP.search(title + " " + text)))
+    if (item.get("region") != REGIONS[market] or not isinstance(tags, list)
+            or "news" not in tags or any(BLOG.search(str(tag)) for tag in tags) or BLOG.search(title)):
+        return False
+    if SHOP.search(title):
+        return True
+    body = BeautifulSoup(item.get("content") or "", "html.parser")
+    text = body.get_text(" ", strip=True)
+    mentions = list(SHOP.finditer(text))
+    if not mentions:
+        return False
+    if len(mentions) > 1 or re.search(r"\bshop\b", title, re.I) or SHOP.search(item.get("id", "")):
+        return True
+    # Keep a single substantive section, rollout, or explicit policy extension.
+    # A passing mention among unrelated festival guests or product names is insufficient.
+    for block in body.select("h1,h2,h3,h4,h5,h6,p,li,td"):
+        line = block.get_text(" ", strip=True)
+        hit = SHOP.search(line)
+        if hit and (block.name.startswith("h") or (hit.start() < 20 and len(line) >= 45)
+                    or SHOP_SCOPE.search(line[max(0, hit.start() - 140):hit.end() + 140])):
+            return True
+    return False
 
 
 def published(item):
@@ -138,6 +164,20 @@ def listing_links(market, html):
     return results
 
 
+def expand_news(page, market):
+    # The static header/footer alone contain over twenty localized anchors.
+    # Wait for actual story cards, then use only the visible native paging button.
+    cards = page.locator('main section li:has(a[href^="/"][href*="?lang="]:not([href^="/?"]))')
+    more = page.get_by_role("button", name=MORE[market], exact=True)
+    cards.first.wait_for(state="attached", timeout=12000)
+    for _ in range(CARD_PAGES - 1):
+        count = cards.count()
+        if not more.is_visible() or count >= DISCOVERY_LIMIT:
+            break
+        more.click(timeout=6000)
+        cards.nth(count).wait_for(state="attached", timeout=12000)
+
+
 def render_listing(market):
     # The public index has a server-side lead and client-rendered news cards.
     from playwright.sync_api import Error as BrowserError, sync_playwright
@@ -158,9 +198,12 @@ def render_listing(market):
                 except BrowserError:
                     pass
                 try:
-                    page.locator('a[href*="lang="]').nth(9).wait_for(state="attached", timeout=12000)
+                    expand_news(page, market)
                 except BrowserError:
-                    pass  # The static header alone can still provide a lead story.
+                    # Preserve cards from successful pages if a later page stalls.
+                    print(f"::warning::{market}: could not load every requested news page.")
+                if page.url not in (index, article_url(market, "")):
+                    raise CaptureError("unreachable")
                 return page.content()
             finally:
                 browser.close()
@@ -211,7 +254,7 @@ def discover(market):
         url = canonical(market, address)
         if url and SHOP.search(https_parts(url).path):
             links[url] = None
-    return list(links)[:48]
+    return list(links)[:DISCOVERY_LIMIT]
 
 
 def post(site, payload):
