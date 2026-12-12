@@ -43,6 +43,7 @@ class WatchTest(unittest.TestCase):
         self.requested = ["translation", "translation", "videos"]
         self.assertTrue(self.run_check())
         self.assertEqual(self.calls[0]["busy"], ["videos"])
+        self.assertEqual(self.calls[-1]["busy"], ["videos"])
         self.assertEqual(self.sent, ["translation"])
 
     def test_disallow_unknown_workflow(self):

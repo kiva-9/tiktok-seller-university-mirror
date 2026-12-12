@@ -65,17 +65,19 @@ def check(meta, *, post=site, api=github):
     if not isinstance(pending, list) or len(pending) > len(FILES) or any(k not in FILES for k in pending):
         raise ValueError("Invalid queue response")
     sent = []
+    claimed = []
     errors = 0
     for lane in dict.fromkeys(pending):
         try:
             # A native scheduled run may have started while the Site sampled the queues.
             if lane in busy or working(lane, api):
+                claimed.append(lane)
                 continue
             api(lane, {"ref": "main"})
             sent.append(lane)
         except (OSError, http.client.HTTPException, RuntimeError, KeyError, ValueError):
             errors += 1
-    ack = post({**meta, "action": "settle", "sent": sent})
+    ack = post({**meta, "action": "settle", "sent": sent, "busy": claimed})
     print("Queue check completed. Workflows started:", len(sent))
     return ack.get("ok") is True and not errors
 
