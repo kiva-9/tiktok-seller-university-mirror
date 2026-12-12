@@ -1,0 +1,54 @@
+name: Academy queue watch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "22,52 * * * *"
+  workflow_run:
+    workflows:
+      - Academy translation queue
+      - Academy image processing
+      - Academy public video processing
+      - Academy Evidence Live Sync
+      - Academy official news
+    branches: [main]
+    types: [completed]
+
+concurrency:
+  group: academy-queue-watch
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  watch:
+    name: Check Academy queue health
+    if: >-
+      github.repository == 'kiva-9/tiktok-seller-university-mirror' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.event == 'schedule')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      # Never check out the triggering run's head or download any of its artifacts.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/collector/watch_queues.py
+            tests/test_watch_queues.py
+          sparse-checkout-cone-mode: false
+      - name: Test idle, duplicate and recovery handling
+        run: python3 -m unittest discover -s tests -p test_watch_queues.py
+      - name: Ask the private Site which queues are ready
+        env:
+          INGEST_URL: ${{ secrets.ACADEMY_INGEST_URL }}
+          INGEST_TOKEN: ${{ secrets.ACADEMY_INGEST_TOKEN }}
+          ACTIONS_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/collector/watch_queues.py
