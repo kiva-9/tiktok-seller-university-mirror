@@ -96,13 +96,13 @@ class Site:
         return cls(os.environ.pop("INGEST_URL"), os.environ.pop("INGEST_TOKEN"))
 
     def post(self, endpoint, data, *, original=None):
-        if endpoint not in ("newsroom", "media-queue"):
+        if endpoint not in ("newsroom", "media-queue", "embeddings"):
             raise ValueError("Unknown service")
         if original is not None and (endpoint != "media-queue" or data.get("action") != "report"
                                      or "original" in data or not isinstance(original, bytes)):
             raise ValueError("Binary content is for image reports only")
         path = "/api/v1/admin/" + endpoint
-        conn = http.client.HTTPSConnection(self.host, timeout=170)
+        conn = http.client.HTTPSConnection(self.host, timeout=40 if endpoint == "embeddings" else 170)
         try:
             body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             content_type = "application/json"
@@ -127,3 +127,30 @@ class Site:
             raise ApiError(0) from None
         finally:
             conn.close()
+
+
+def refresh_search(site):
+    """Ask the private Site to index new sources. Only counters leave the Site."""
+    started = time.monotonic()
+    processed = 0
+    for _ in range(8):
+        if time.monotonic() - started > 95:
+            break
+        try:
+            result = site.post("embeddings", {"limit": 48})
+            count, pending = result["processed"], result["pending"]
+            if type(count) is not int or not 0 <= count <= 48 or type(pending) is not int:
+                raise ValueError("Malformed indexing counters")
+            processed += count
+            if not count or pending <= 0:
+                break
+            # Leave capacity for interactive search and review. The regular daily
+            # maintenance job can finish any remainder within the configured cap.
+            usage = result.get("usage") or {}
+            if usage.get("remainingNeurons", 0) <= usage.get("budget", 0) * 0.15:
+                break
+        except (ApiError, KeyError, ValueError, TypeError, AttributeError):
+            print("::warning::Search indexing deferred. New source text remains searchable by keyword.", flush=True)
+            break
+    print(f"Search index: {processed} chunks processed", flush=True)
+    return processed

@@ -15,7 +15,7 @@ from xml.etree import ElementTree
 from bs4 import BeautifulSoup
 
 from collect import MARKET_CONFIG, html_to_markdown, image_source, normalize_inline
-from public_queue import ApiError, CaptureError, NEWS_HOST, Site, download, https_parts, image_url
+from public_queue import ApiError, CaptureError, NEWS_HOST, Site, download, https_parts, image_url, refresh_search
 
 REGIONS = {"BR": "Brazil", "NL": "Netherlands", "PL": "Poland"}
 SEEDS = {"BR": "tiktok-shop-chega-ao-brasil",
@@ -324,7 +324,9 @@ def run(site):
 
 if __name__ == "__main__":
     try:
-        failures = run(Site.configured())
+        client = Site.configured()
+        failures = run(client)
+        refresh_search(client)
     except Exception:
         sys.exit("Unable to reach or validate the newsroom service.")
     if failures:

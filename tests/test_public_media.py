@@ -30,6 +30,34 @@ def image_bytes(fmt="PNG", size=(2448, 1250)):
 
 
 class TransportTests(unittest.TestCase):
+    def test_search_refresh_uses_only_counts_and_keeps_interactive_budget(self):
+        site = Mock()
+        site.post.side_effect = [
+            {"processed": 48, "pending": 172, "usage": {"budget": 1000, "remainingNeurons": 501}},
+            {"processed": 48, "pending": 124, "usage": {"budget": 1000, "remainingNeurons": 145}},
+        ]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(transport.refresh_search(site), 96)
+        self.assertEqual(site.post.call_count, 2)
+        for call in site.post.call_args_list:
+            self.assertEqual(call.args, ("embeddings", {"limit": 48}))
+
+    def test_search_refresh_bounded_and_independent_of_provider_errors(self):
+        site = Mock()
+        site.post.return_value = {"processed": 48, "pending": 999,
+                                  "usage": {"budget": 1000, "remainingNeurons": 900}}
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(transport.refresh_search(site), 384)
+            self.assertEqual(site.post.call_count, 8)
+            site.post.side_effect = transport.ApiError(429)
+            self.assertEqual(transport.refresh_search(site), 0)
+            site.post.side_effect = None
+            site.post.return_value = {"processed": "secret content", "pending": 1}
+            self.assertEqual(transport.refresh_search(site), 0)
+        self.assertNotIn("secret content", output.getvalue())
+        self.assertIn("deferred", output.getvalue())
+
     @patch("public_queue.requests.Session.send")
     @patch("public_queue.http.client.HTTPSConnection")
     def test_binary_report_only_to_original_site_never_follows_redirects(self, connect, send):

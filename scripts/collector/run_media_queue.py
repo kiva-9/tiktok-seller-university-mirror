@@ -22,7 +22,7 @@ from urllib.parse import parse_qsl, urlencode
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from collect import MARKET_CONFIG, ROLES, extract_router_data, html_to_markdown
-from public_queue import ApiError, CaptureError, Site, download, https_parts, image_url
+from public_queue import ApiError, CaptureError, Site, download, https_parts, image_url, refresh_search
 from run_newsroom import canonical, parse_article
 
 ORIGINAL_BYTES = 20 * 1024 * 1024
@@ -291,7 +291,8 @@ def run(site, duration=23 * 60):
 
 if __name__ == "__main__":
     try:
-        state = run(Site.configured())
+        client = Site.configured()
+        state = run(client)
     except Exception:
         sys.exit("Unable to validate or reach the image queue.")
     print(f"Queue state: {state}")
@@ -299,3 +300,5 @@ if __name__ == "__main__":
         print("::warning::Some image jobs need attention in the Site.")
     if state == "failed":
         sys.exit("Image processing stopped after a service error.")
+    if state != "paused":
+        refresh_search(client)
