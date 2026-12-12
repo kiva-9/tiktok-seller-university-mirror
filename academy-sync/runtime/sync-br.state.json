@@ -2698,5 +2698,29 @@
     "title": "[T&C]Aquecimento 11.11 & Black Friday",
     "fetchedAt": "2026-12-11T09:46:55.882733+00:00",
     "modified": 1760505859618
+  },
+  "BR|seller|feature|6886060186666769": {
+    "modified": 1744765476052,
+    "modifiedIso": "2025-04-16T01:04:36+00:00",
+    "title": "Desempenho de Cartão do Produto",
+    "fetchedAt": "2026-12-12T03:25:56.186288+00:00"
+  },
+  "BR|seller|feature|5747657230354192": {
+    "modified": 1744254555264,
+    "modifiedIso": "2025-04-10T03:09:15+00:00",
+    "title": "Desempenho de Página de Loja",
+    "fetchedAt": "2026-12-12T03:25:57.535388+00:00"
+  },
+  "BR|seller|feature|6890761576777489": {
+    "modified": 1744254786841,
+    "modifiedIso": "2025-04-10T03:13:06+00:00",
+    "title": "Desempenho de Guia Loja",
+    "fetchedAt": "2026-12-12T03:25:58.569537+00:00"
+  },
+  "BR|creator|feature|2850789359355649": {
+    "modified": 1770684107209,
+    "modifiedIso": "2026-02-10T00:41:47+00:00",
+    "title": "Regras de comissão de afiliados",
+    "fetchedAt": "2026-12-12T03:26:07.799695+00:00"
   }
 }
