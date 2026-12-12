@@ -1,0 +1,27 @@
+name: Academy translation queue
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17,47 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: academy-translation
+  cancel-in-progress: false
+
+jobs:
+  advance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 29
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/collector
+      - name: Continue server-side article translations
+        env:
+          INGEST_URL: ${{ secrets.ACADEMY_INGEST_URL }}
+          INGEST_TOKEN: ${{ secrets.ACADEMY_INGEST_TOKEN }}
+        run: python3 scripts/collector/run_translation_queue.py
