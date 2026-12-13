@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import concurrent.futures
+import contextlib
 import hashlib
 import io
 import os
@@ -28,7 +29,12 @@ from run_newsroom import canonical, parse_article
 ORIGINAL_BYTES = 20 * 1024 * 1024
 JSON_ORIGINAL_BYTES = 8 * 1024 * 1024
 PREVIEW_BYTES = 1_600_000
-MAX_PIXELS = 32_000_000
+# Official high-DPI slide exports can exceed 50 MP. Serialize large
+# decodes, keep Pillow's own bomb limits, and still cap the input file,
+# uncompressed dimensions and the final OCR/vision request independently.
+LARGE_PIXELS = 32_000_000
+MAX_PIXELS = 80_000_000
+LARGE_DECODE = threading.BoundedSemaphore(1)
 LANGS = {"BR": "por+eng", "NL": "nld+eng", "PL": "pol+eng"}
 SIGNATURE_FIELDS = {"x-expires", "x-signature", "signature", "expires", "refresh_token",
                     "x-signature-version", "x-signature-algorithm", "x-signature-date",
@@ -102,7 +108,7 @@ def fetch_original(item):
         raise CaptureError("invalid")
     for attempt in range(2):
         try:
-            return download(url, image=True, maximum=ORIGINAL_BYTES)
+            return download(url, image=True, maximum=ORIGINAL_BYTES)  # limits still apply before decode
         except CaptureError as exc:
             if exc.reason != "unreachable":
                 raise
@@ -121,11 +127,12 @@ def preview(raw):
         raise CaptureError("size")
     try:
         with Image.open(io.BytesIO(raw), formats=("JPEG", "PNG", "WEBP", "GIF")) as src:
-            if src.width * src.height > MAX_PIXELS or max(src.size) > 20000:
+            if src.width * src.height > MAX_PIXELS or max(src.size) > 40000:
                 raise CaptureError("size")
             width, height = src.size
-            src.thumbnail((2000, 2000), Image.Resampling.LANCZOS)
-            frame = ImageOps.exif_transpose(src)
+            with LARGE_DECODE if width * height > LARGE_PIXELS else contextlib.nullcontext():
+                src.thumbnail((2000, 2000), Image.Resampling.LANCZOS)
+                frame = ImageOps.exif_transpose(src)
             if frame.has_transparency_data:
                 rgba = frame.convert("RGBA")
                 image = Image.new("RGB", frame.size, "white")
@@ -288,6 +295,8 @@ def run(site, duration=23 * 60):
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         results = list(pool.map(lambda _: worker(), range(3)))
     print("Image jobs:", dict(counts), flush=True)
+    if counts["size"]:
+        print(f"::warning::{counts['size']} public image(s) exceeded the download or decoded dimension limit.")
     if any(counts[reason] for reason in ("size", "unreachable", "invalid", "expired", "ocr", "failed")):
         print("::warning::Some media items need a retry or operator attention.")
     return next((state for state in ("failed", "attention", "complete", "paused") if state in results),

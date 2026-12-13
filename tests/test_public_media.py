@@ -184,6 +184,20 @@ class ImageTests(unittest.TestCase):
         self.assertNotIn("base64", body)
         self.assertIn(URL, body)
 
+    def test_high_density_academy_slide_is_bounded_before_ocr(self):
+        for size in ((9390, 5373), (5760, 5916), (240, 23000)):
+            raw = io.BytesIO()
+            with Image.new("1", size, 1) as page:
+                page.save(raw, "PNG")
+            jpeg, width, height = media.preview(raw.getvalue())
+            self.assertEqual((width, height), size)
+            self.assertLessEqual(len(jpeg), media.PREVIEW_BYTES)
+            with Image.open(io.BytesIO(jpeg)) as out:
+                self.assertLessEqual(max(out.size), 2000)
+        with patch.object(media, "MAX_PIXELS", 999):
+            with self.assertRaisesRegex(transport.CaptureError, "size"):
+                media.preview(image_bytes("JPEG", (100, 10)))
+
     def test_preview_accepts_supported_formats_and_limits_dimensions(self):
         for fmt in ("JPEG", "GIF", "PNG", "WEBP"):
             jpeg, width, height = media.preview(image_bytes(fmt))
