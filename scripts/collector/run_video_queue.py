@@ -301,9 +301,22 @@ def probe(path):
         if min(width, height) < 2 or max(width, height) > 8192 or width * height > 16777216:
             raise CaptureError("size")
         audio = next((int(t["index"]) for t in data["streams"] if t.get("codec_type") == "audio"), None)
-        return Clip(duration, int(video["index"]), audio)
+        return check_tail(path, Clip(duration, int(video["index"]), audio))
     except (KeyError, TypeError, ValueError, StopIteration):
         raise CaptureError("decode") from None
+
+
+def check_tail(path, clip):
+    """Exclude MP4 padding only after confirming the extra segment has no content."""
+    boundary = int(clip.duration // PART) * PART
+    if not boundary or not 0 < clip.duration - boundary < 1:
+        return clip
+    # Do not mistake overlap from the previous segment for actual media
+    # after the boundary. A decode error still fails and remains retryable.
+    if jpeg_frame(path, clip, boundary) or audio_segment(path, clip, boundary, clip.duration):
+        return clip
+    print("Confirmed an empty sub-second container tail; keeping all decoded segments.", flush=True)
+    return Clip(float(boundary), clip.video, clip.audio)
 
 
 def audio_segment(path, clip, start, end):

@@ -30,6 +30,14 @@ def image_bytes(fmt="PNG", size=(2448, 1250)):
 
 
 class TransportTests(unittest.TestCase):
+    @patch("public_queue.time.sleep")
+    def test_index_retry_after_contention_is_bounded(self, sleep):
+        site = Mock()
+        site.post.side_effect = [transport.ApiError(500), {"processed": 15, "pending": 0}]
+        self.assertEqual(transport.refresh_search(site), 15)
+        self.assertEqual(site.post.call_args.args, ("embeddings", {"limit": 24}))
+        sleep.assert_called_once()
+
     def test_search_refresh_uses_only_counts_and_keeps_interactive_budget(self):
         site = Mock()
         site.post.side_effect = [

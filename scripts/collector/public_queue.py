@@ -137,9 +137,19 @@ def refresh_search(site):
         if time.monotonic() - started > 95:
             break
         try:
-            result = site.post("embeddings", {"limit": 48})
+            limit = 48
+            try:
+                result = site.post("embeddings", {"limit": limit})
+            except ApiError as exc:
+                # Only indexing is replayable. Never re-submit an image,
+                # a video or a lease, or retry a budget/provider refusal.
+                if exc.status not in (0, 408, 500, 502, 504) or time.monotonic() - started > 50:
+                    raise
+                time.sleep(4)
+                limit = 24
+                result = site.post("embeddings", {"limit": limit})
             count, pending = result["processed"], result["pending"]
-            if type(count) is not int or not 0 <= count <= 48 or type(pending) is not int:
+            if type(count) is not int or not 0 <= count <= limit or type(pending) is not int:
                 raise ValueError("Malformed indexing counters")
             processed += count
             if not count or pending <= 0:

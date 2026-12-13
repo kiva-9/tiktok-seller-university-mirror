@@ -54,6 +54,17 @@ class CollectorTests(unittest.TestCase):
         self.assertIs(embedding_request("https://example.test", {}, 48), retry)
         self.assertEqual(post.call_count, 3)
 
+    @patch("run_live_sync.time.sleep")
+    @patch("run_live_sync.requests.post")
+    def test_transient_database_error_retries_smaller_index_batches(self, post, sleep):
+        busy = Mock(status_code=500, headers={})
+        busy.json.return_value = {"error": "temporary"}
+        ok = Mock(status_code=200)
+        post.side_effect = [busy, busy, ok]
+        self.assertIs(embedding_request("https://example.test", {}, 48), ok)
+        self.assertEqual([c.kwargs["json"]["limit"] for c in post.call_args_list], [48, 24, 12])
+        self.assertEqual(sleep.call_count, 2)
+
     def test_recursive_directory_and_pagination(self):
         c = Collector(delay=0)
         c.get_json = Mock(return_value={"data": {"contents": {"sub_contents": [

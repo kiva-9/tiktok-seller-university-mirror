@@ -66,20 +66,35 @@ def sync_market(market: str, output_dir: Path, url: str, token: str, delay: floa
 
 
 def embedding_request(url: str, headers: dict[str, str], limit: int) -> requests.Response:
+    # The Site always selects the next unfinished batch. On a transient
+    # database failure re-read its queue with a smaller batch, not the article.
+    batch = limit
     for attempt in range(3):
-        response = requests.post(
-            f"{url.rstrip('/')}/api/v1/admin/embeddings",
-            headers=headers, json={"limit": limit}, timeout=180,
-        )
-        if response.status_code not in (429, 502, 503, 504) or attempt == 2:
+        try:
+            response = requests.post(
+                f"{url.rstrip('/')}/api/v1/admin/embeddings",
+                headers=headers, json={"limit": batch}, timeout=180,
+                allow_redirects=False,
+            )
+        except (requests.Timeout, requests.ConnectionError):
+            if attempt == 2:
+                raise RuntimeError("Embedding connection unavailable after retries") from None
+            time.sleep(10 * 2 ** attempt)
+            batch = max(1, batch // 2)
+            continue
+        if response.status_code not in (408, 429, 500, 502, 503, 504) or attempt == 2:
             return response
         try:
             payload = response.json()
         except ValueError:
             payload = {}
         # A disabled provider or exhausted daily budget needs no retry.
+        if not isinstance(payload, dict):
+            payload = {}
         if response.status_code == 503 and payload.get("error"):
             return response
+        if response.status_code != 429:
+            batch = max(1, batch // 2)
         if (payload.get("usage") or {}).get("remainingNeurons", 100) < 20:
             return response
         retry_after = response.headers.get("Retry-After", "")

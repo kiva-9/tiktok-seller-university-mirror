@@ -150,6 +150,26 @@ class AccessTests(unittest.TestCase):
 
 
 class SegmentTests(unittest.TestCase):
+    @patch("run_video_queue.audio_segment")
+    @patch("run_video_queue.jpeg_frame")
+    def test_short_tail_needs_a_real_probe_before_excluding_padding(self, frame, audio):
+        clip = video.Clip(2550.026, 0, 1)
+        frame.return_value = None
+        audio.return_value = b""
+        self.assertEqual(video.check_tail("p", clip).duration, 2550)
+        audio.assert_called_once_with("p", clip, 2550, clip.duration)
+        audio.return_value = b"speech"
+        self.assertIs(video.check_tail("p", clip), clip)
+        audio.return_value = b""
+        frame.return_value = b"slide"
+        self.assertIs(video.check_tail("p", clip), clip)
+        frame.side_effect = video.CaptureError("decode")
+        with self.assertRaises(video.CaptureError):
+            video.check_tail("p", clip)
+        for seconds in (0.05, 75, 76, 2551.5):
+            other = video.Clip(seconds, 0, None)
+            self.assertIs(video.check_tail("p", other), other)
+
     def test_distinct_steps_over_a_static_sequence(self):
         shots = [slide(i) for i in range(3)]
         frames = [s.convert("L") for s in shots for _ in range(15)]
