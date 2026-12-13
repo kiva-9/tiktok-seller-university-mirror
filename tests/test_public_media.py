@@ -143,7 +143,7 @@ class ImageTests(unittest.TestCase):
         conn.getresponse.return_value.status = 200
         conn.getresponse.return_value.read.return_value = b'{"state":"processed"}'
         self.assertEqual(media.process_item(transport.Site(ORIGIN, "unit-token"), ITEM), "processed")
-        get.assert_called_once_with(URL, image=True, maximum=20 * 1024 * 1024)
+        get.assert_called_once_with(URL, image=True, maximum=24 * 1024 * 1024)
         method, path, body, headers = conn.request.call_args.args
         self.assertEqual((method, path), ("POST", "/api/v1/admin/media-queue"))
         self.assertEqual(headers["x-ingest-token"], "unit-token")
@@ -172,6 +172,9 @@ class ImageTests(unittest.TestCase):
         self.assertFalse(site.post.call_args.kwargs)
         self.assertEqual(base64.b64decode(site.post.call_args.args[1]["original"]), fetch.return_value)
         fetch.return_value = png.ljust(20 * 1024 * 1024 + 1, b"\0")
+        self.assertEqual(media.process_item(site, ITEM), "processed")
+        self.assertEqual(site.post.call_args.kwargs["original"], fetch.return_value)
+        fetch.return_value = png.ljust(24 * 1024 * 1024 + 1, b"\0")
         self.assertEqual(media.process_item(site, ITEM), "size")
         site.post.assert_called_with("media-queue",
             {"action": "fail", "id": ITEM["id"], "lease": ITEM["lease"], "reason": "size"})

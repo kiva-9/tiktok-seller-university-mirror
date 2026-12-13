@@ -26,7 +26,7 @@ from collect import MARKET_CONFIG, ROLES, extract_router_data, html_to_markdown
 from public_queue import ApiError, CaptureError, Site, download, https_parts, image_url, refresh_search
 from run_newsroom import canonical, parse_article
 
-ORIGINAL_BYTES = 20 * 1024 * 1024
+ORIGINAL_BYTES = 24 * 1024 * 1024
 JSON_ORIGINAL_BYTES = 8 * 1024 * 1024
 PREVIEW_BYTES = 1_600_000
 # Official high-DPI slide exports can exceed 50 MP. Serialize large
@@ -270,7 +270,7 @@ def run(site, duration=23 * 60):
         idle = trouble = scans = 0
         while time.monotonic() < end and not stop.is_set():
             try:
-                result = site.post("media-queue", {"action": "claim"})
+                result = site.post("media-queue", {"action": "claim", "maxOriginalBytes": ORIGINAL_BYTES})
                 state = result.get("state")
                 if state in ("paused", "complete", "attention"):
                     stop.set()
