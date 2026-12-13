@@ -198,6 +198,31 @@ class ImageTests(unittest.TestCase):
             with self.assertRaisesRegex(transport.CaptureError, "size"):
                 media.preview(image_bytes("JPEG", (100, 10)))
 
+    def test_first_layout_failure_still_checks_sparse_layout(self):
+        row = b"5\t1\t5\t1\t1\t1\t1\t1\t1\t1\t96\tReference\n"
+        with patch("run_media_queue.subprocess.run",
+                   side_effect=[OSError("layout failed"), Mock(stdout=row)]) as renderer:
+            self.assertEqual(media.ocr(b"second-layout-test", "pol+eng"), ("Reference", 96))
+            self.assertEqual(renderer.call_count, 2)
+
+    def test_ocr_outage_preserves_original_and_flags_vision_only(self):
+        raw = image_bytes("JPEG", (150, 90))
+        with patch("run_media_queue.fetch_original", return_value=raw), patch(
+                "run_media_queue.ocr", side_effect=transport.CaptureError("ocr")):
+            site = Mock()
+            site.post.return_value = {"state": "processed"}
+            self.assertEqual(media.process_item(site, ITEM), "processed")
+            payload = site.post.call_args.args[1]
+            self.assertEqual((payload["ocr"], payload["confidence"]), ("", -1))
+            self.assertEqual(base64.b64decode(payload["original"]), raw)
+
+    def test_unavailable_output_format_is_not_a_signed_link_expiration(self):
+        item = {**ITEM, "url": URL.rsplit(".", 1)[0] + ".octet-stream"}
+        with patch("run_media_queue.download", side_effect=transport.CaptureError("unreachable", 400)), patch(
+                "run_media_queue.recover", side_effect=transport.CaptureError("expired")):
+            with self.assertRaisesRegex(transport.CaptureError, "source"):
+                media.fetch_original(item)
+
     def test_preview_accepts_supported_formats_and_limits_dimensions(self):
         for fmt in ("JPEG", "GIF", "PNG", "WEBP"):
             jpeg, width, height = media.preview(image_bytes(fmt))

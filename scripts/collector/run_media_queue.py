@@ -33,7 +33,7 @@ PREVIEW_BYTES = 1_600_000
 # decodes, keep Pillow's own bomb limits, and still cap the input file,
 # uncompressed dimensions and the final OCR/vision request independently.
 LARGE_PIXELS = 32_000_000
-MAX_PIXELS = 80_000_000
+MAX_PIXELS = 150_000_000
 LARGE_DECODE = threading.BoundedSemaphore(1)
 LANGS = {"BR": "por+eng", "NL": "nld+eng", "PL": "pol+eng"}
 SIGNATURE_FIELDS = {"x-expires", "x-signature", "signature", "expires", "refresh_token",
@@ -113,9 +113,18 @@ def fetch_original(item):
             if exc.reason != "unreachable":
                 raise
             if exc.status in (301, 302, 307, 308, 400, 401, 403, 404, 410):
+                # Some article embeds have an invalid output format even on
+                # a freshly issued official URL. Do not synthesize another
+                # path/signature or borrow a neighbouring image.
+                bad_source = exc.status == 400 and https_parts(url).path.endswith(".octet-stream")
                 if attempt:
-                    raise CaptureError("expired") from None
-                url = recover(item)
+                    raise CaptureError("source" if bad_source else "expired") from None
+                try:
+                    url = recover(item)
+                except CaptureError as refresh:
+                    if bad_source and refresh.reason == "expired":
+                        raise CaptureError("source") from None
+                    raise
             elif attempt:
                 raise
             else:
@@ -193,6 +202,8 @@ def ocr(jpeg, language):
         except (OSError, subprocess.SubprocessError):
             if best[0]:
                 break
+            if layout == "3":
+                continue
             raise CaptureError("ocr") from None
         result = parse_tsv(process.stdout.decode("utf-8", "replace"))
         if len(result[0]) * result[1] > len(best[0]) * best[1]:
@@ -216,7 +227,14 @@ def process_item(site, item):
     try:
         original = fetch_original(item)
         jpeg, width, height = preview(original)
-        text, confidence = ocr(jpeg, LANGS[item["market"]])
+        try:
+            text, confidence = ocr(jpeg, LANGS[item["market"]])
+        except CaptureError as exc:
+            if exc.reason != "ocr":
+                raise
+            # Local OCR is a secondary check. Keep the verified original,
+            # require a successful visual read, and mark the missing comparison.
+            text, confidence = "", -1
         payload.update(action="report", preview=base64.b64encode(jpeg).decode("ascii"),
                        ocr=text, confidence=confidence, width=width, height=height)
         if len(original) > JSON_ORIGINAL_BYTES:
@@ -297,7 +315,7 @@ def run(site, duration=23 * 60):
     print("Image jobs:", dict(counts), flush=True)
     if counts["size"]:
         print(f"::warning::{counts['size']} public image(s) exceeded the download or decoded dimension limit.")
-    if any(counts[reason] for reason in ("size", "unreachable", "invalid", "expired", "ocr", "failed")):
+    if any(counts[reason] for reason in ("size", "unreachable", "invalid", "expired", "source", "ocr", "failed")):
         print("::warning::Some media items need a retry or operator attention.")
     return next((state for state in ("failed", "attention", "complete", "paused") if state in results),
                 "deferred")
