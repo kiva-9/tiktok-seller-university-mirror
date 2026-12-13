@@ -269,8 +269,13 @@ def run(site, duration=23 * 60):
                 idle = trouble = scans = 0
                 with lock:
                     counts[outcome] += 1
+                    checkpoint = counts.total() % 80 == 0
                     if counts.total() % 10 == 0:
                         print(f"Handled {counts.total()} image claims", flush=True)
+                # A collection pass can last 23 minutes. Keep new OCR
+                # searchable during the run, one worker at a time.
+                if checkpoint and end - time.monotonic() > 120:
+                    refresh_search(site)
                 stop.wait(1 if outcome == "processed" else 3)
             except ApiError as error:
                 trouble += 1

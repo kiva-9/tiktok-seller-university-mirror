@@ -41,10 +41,10 @@ def run(origin, token, *, duration=24*60, request=advance):
     stop = threading.Event()
     end = time.monotonic() + duration
     lock = threading.Lock()
-    count = 0
+    count = provider_errors = streak = 0
 
     def work():
-        nonlocal count
+        nonlocal count, provider_errors, streak
         errors = idle = 0
         while not stop.is_set() and time.monotonic() < end:
             try:
@@ -54,7 +54,20 @@ def run(origin, token, *, duration=24*60, request=advance):
             if state in ("paused", "disabled", "attention", "complete", "failed"):
                 stop.set()
                 return state
-            if state in ("temporary", "unavailable"):
+            # An unavailable translation belongs to one leased article. Its
+            # retry is already bounded on the server. Do not stop two healthy
+            # workers because the third encounters a handful of such articles.
+            if state == "unavailable":
+                with lock:
+                    provider_errors += 1
+                    streak += 1
+                    widespread = streak >= 9
+                if widespread:
+                    stop.set()
+                    return "failed"
+                errors = 0
+                stop.wait(10)
+            elif state == "temporary":
                 errors += 1
                 if errors >= 3:
                     stop.set()
@@ -68,6 +81,7 @@ def run(origin, token, *, duration=24*60, request=advance):
             elif state in ("processed", "partial"):
                 errors = idle = 0
                 with lock:
+                    streak = 0
                     count += 1
                     if count % 10 == 0:
                         print(f"Processed {count} batches", flush=True)
@@ -78,7 +92,12 @@ def run(origin, token, *, duration=24*60, request=advance):
         return "yielded"
 
     # Probe once so completed or paused queues need only one request.
-    initial = request(origin, token)
+    try:
+        initial = request(origin, token)
+    except (OSError, http.client.HTTPException, ValueError, AttributeError):
+        initial = "temporary"
+    if initial == "temporary":
+        stop.wait(5)
     if initial in ("complete", "paused", "attention", "disabled", "failed"):
         return initial
     if initial in ("partial", "processed"):
@@ -86,6 +105,8 @@ def run(origin, token, *, duration=24*60, request=advance):
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         results = list(pool.map(lambda _: work(), range(3)))
     print(f"Processed {count} batches in this run")
+    if provider_errors:
+        print(f"::warning::{provider_errors} translation requests were unavailable; check remaining work in the Site.")
     return next((s for s in ("failed", "disabled", "attention", "complete", "paused")
                  if s in results), "deferred")
 
