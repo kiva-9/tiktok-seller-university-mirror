@@ -1506,10 +1506,10 @@
     "modified": 1778603955571
   },
   "NL|seller|feature|3434724027156236": {
-    "modified": 1797149286943,
-    "modifiedIso": "2026-12-13T08:08:05+00:00",
+    "modified": 1797251670050,
+    "modifiedIso": "2026-12-14T12:34:28+00:00",
     "title": "Makers vinden voor het partnerprogramma",
-    "fetchedAt": "2026-12-13T15:58:00.943250+00:00"
+    "fetchedAt": "2026-12-14T17:23:23.367296+00:00"
   },
   "NL|seller|feature|3416501623736120": {
     "modifiedIso": "2026-05-18T14:57:31+00:00",
@@ -3304,5 +3304,11 @@
     "modifiedIso": "2026-12-02T11:28:31.832000+00:00",
     "title": "Tarieven voor verzending binnen de EU - Verzonden via platform",
     "fetchedAt": "2026-12-12T03:35:34.473396+00:00"
+  },
+  "NL|seller|feature|7747591468631829": {
+    "modified": 1797240539356,
+    "modifiedIso": "2026-12-14T09:28:57+00:00",
+    "title": "Shopify 1P: Verkopen in het VK vanuit Europa",
+    "fetchedAt": "2026-12-14T17:23:31.864165+00:00"
   }
 }

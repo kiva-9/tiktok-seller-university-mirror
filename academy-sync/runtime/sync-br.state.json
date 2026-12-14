@@ -1938,10 +1938,10 @@
     "modified": 1761219796385
   },
   "BR|creator|policy|974093010454289": {
-    "modifiedIso": "2026-01-23T01:16:02+00:00",
+    "modified": 1797228762155,
+    "modifiedIso": "2026-12-14T06:12:40+00:00",
     "title": "Classificação de integridade do criador",
-    "fetchedAt": "2026-12-11T09:43:49.617960+00:00",
-    "modified": 1769130962382
+    "fetchedAt": "2026-12-14T17:22:56.646035+00:00"
   },
   "BR|creator|policy|4987016190789393": {
     "modifiedIso": "2026-07-18T11:36:03+00:00",
@@ -2070,10 +2070,10 @@
     "modified": 1784375097199
   },
   "BR|creator|policy|3989684486358785": {
-    "modifiedIso": "2026-06-15T05:53:58+00:00",
+    "modified": 1797229435014,
+    "modifiedIso": "2026-12-14T06:23:53+00:00",
     "title": "Política de Avaliação de Desempenho do Criador do TikTok Shop",
-    "fetchedAt": "2026-12-11T09:44:19.892582+00:00",
-    "modified": 1781502840634
+    "fetchedAt": "2026-12-14T17:22:58.095387+00:00"
   },
   "BR|creator|policy|4496121876662033": {
     "modifiedIso": "2025-12-15T13:29:52+00:00",
@@ -2722,5 +2722,11 @@
     "modifiedIso": "2026-02-10T00:41:47+00:00",
     "title": "Regras de comissão de afiliados",
     "fetchedAt": "2026-12-12T03:26:07.799695+00:00"
+  },
+  "BR|seller|feature|8844503939663622": {
+    "modified": 1797227724309,
+    "modifiedIso": "2026-12-14T05:55:22+00:00",
+    "title": "O chatbot agora é Assistência de IA: veja como configurar",
+    "fetchedAt": "2026-12-14T17:22:52.615502+00:00"
   }
 }
