@@ -52,6 +52,17 @@ def asset_key(url):
     # TikTok rotates p16/p19 CDN nodes for the same object, even between two
     # reads. Keep the tenant, domain, complete resource path and transformations.
     tenant = re.sub(r"^p[0-9]+(?=[.-])", "p", parts.hostname)
+    # Newsroom mirrors only these paired US paths. Preserve the asset,
+    # rendition and semantic parameters, never join other tenants by filename.
+    prefix = {
+        "p-ttark.tiktokcdn-us.com": ("tos-useast5-i-1rzkm2vceq-tx", "1rzkm2vceq"),
+        "p-ttark-useast8.tiktokcdn-us.com": ("tos-useast8-i-zr23xo8qx2-tx2", "zr23xo8qx2"),
+    }.get(tenant)
+    if prefix:
+        match = re.fullmatch("/" + prefix[0] + r"/([a-f0-9]{32}(?:\.(?:png|jpg|jpeg|webp))?)~tplv-"
+                             + prefix[1] + r"-(default:0:0:q75\.image)", parts.path)
+        if match:
+            return "newsroom-us", match.groups(), semantic
     return tenant, parts.path, semantic
 
 

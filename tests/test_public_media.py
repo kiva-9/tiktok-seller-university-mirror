@@ -130,6 +130,16 @@ class TransportTests(unittest.TestCase):
 
 
 class ImageTests(unittest.TestCase):
+    def test_paired_newsroom_paths_require_same_object_and_rendition(self):
+        file = "b" * 32 + ".png"
+        a = "https://p16-ttark.tiktokcdn-us.com/tos-useast5-i-1rzkm2vceq-tx/" + file + "~tplv-1rzkm2vceq-default:0:0:q75.image"
+        b = "https://p16-ttark-useast8.tiktokcdn-us.com/tos-useast8-i-zr23xo8qx2-tx2/" + file + "~tplv-zr23xo8qx2-default:0:0:q75.image"
+        self.assertIsNotNone(media.asset_key(a))
+        self.assertEqual(media.asset_key(a), media.asset_key(b))
+        for other in (b + "?w=30", b.replace(file, "a" * 32 + ".png"),
+                      b.replace("q75", "q80"), b.replace("-useast8.", "-useast7.")):
+            self.assertNotEqual(media.asset_key(a), media.asset_key(other))
+
     @patch("public_queue.http.client.HTTPSConnection")
     @patch("run_media_queue.ocr", return_value=("Opłata 2% · 条件", 94.5))
     @patch("run_media_queue.download")
