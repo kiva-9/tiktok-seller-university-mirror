@@ -261,6 +261,12 @@ def process_item(site, item):
     return payload.get("reason", state)
 
 
+def should_recheck(state, counts):
+    # A successful batch with a time limit can ask for another health check.
+    # Exhausted, held, empty or error-only batches must not trigger a loop.
+    return state == "deferred" and any(counts.get(k, 0) > 0 for k in ("processed", "partial"))
+
+
 def run(site, duration=23 * 60):
     end = time.monotonic() + duration
     stop, lock = threading.Event(), threading.Lock()
@@ -317,8 +323,13 @@ def run(site, duration=23 * 60):
         print(f"::warning::{counts['size']} public image(s) exceeded the download or decoded dimension limit.")
     if any(counts[reason] for reason in ("size", "unreachable", "invalid", "expired", "source", "ocr", "failed")):
         print("::warning::Some media items need a retry or operator attention.")
-    return next((state for state in ("failed", "attention", "complete", "paused") if state in results),
-                "deferred")
+    result = next((state for state in ("failed", "attention", "complete", "paused") if state in results),
+                  "deferred")
+    output = os.getenv("GITHUB_OUTPUT")
+    if output and should_recheck(result, counts):
+        with open(output, "a", encoding="utf-8") as stream:
+            print("recheck=true", file=stream)
+    return result
 
 
 if __name__ == "__main__":

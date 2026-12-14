@@ -16,6 +16,8 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      recheck: ${{ steps.capture.outputs.recheck }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +40,7 @@ jobs:
       - name: Check source invariants
         run: python -m unittest discover -s tests
       - name: Archive and read public images
+        id: capture
         env:
           INGEST_URL: ${{ secrets.ACADEMY_INGEST_URL }}
           INGEST_TOKEN: ${{ secrets.ACADEMY_INGEST_TOKEN }}
@@ -45,3 +48,22 @@ jobs:
       - name: Flag incomplete run
         if: failure()
         run: echo "::error::Image job failed. Saved material is retained."
+
+  recheck:
+    needs: images
+    # A token-dispatched run may not generate a workflow_run event.
+    # Only the private queue monitor decides whether another batch is due.
+    if: >-
+      github.repository == 'kiva-9/tiktok-seller-university-mirror' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      needs.images.outputs.recheck == 'true'
+    permissions:
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Request one queue check after a productive batch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run academy-watch.yml --repo "$GITHUB_REPOSITORY" --ref main -f after_images=true

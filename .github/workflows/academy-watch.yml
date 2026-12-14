@@ -1,6 +1,12 @@
 name: Academy queue watch
 on:
   workflow_dispatch:
+    inputs:
+      after_images:
+        description: Wait for the preceding image job to finish
+        type: boolean
+        default: false
+        required: false
   schedule:
     - cron: "22,52 * * * *"
   workflow_run:
@@ -46,6 +52,9 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Test idle, duplicate and recovery handling
         run: python3 -m unittest discover -s tests -p test_watch_queues.py
+      - name: Allow the completed image workflow to leave the running list
+        if: github.event_name == 'workflow_dispatch' && inputs.after_images
+        run: sleep 15
       - name: Ask the private Site which queues are ready
         env:
           INGEST_URL: ${{ secrets.ACADEMY_INGEST_URL }}

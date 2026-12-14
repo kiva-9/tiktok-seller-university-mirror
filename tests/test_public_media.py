@@ -318,6 +318,14 @@ class ImageTests(unittest.TestCase):
         site.post.assert_called_with("media-queue",
             {"action": "fail", "id": ITEM["id"], "lease": ITEM["lease"], "reason": "invalid"})
 
+    def test_only_a_productive_deferred_batch_requests_a_recheck(self):
+        self.assertTrue(media.should_recheck("deferred", {"processed": 1}))
+        self.assertTrue(media.should_recheck("deferred", {"partial": 2}))
+        self.assertFalse(media.should_recheck("deferred", {}))
+        self.assertFalse(media.should_recheck("deferred", {"retry": 8, "unreachable": 6}))
+        for state in ("complete", "attention", "failed", "paused"):
+            self.assertFalse(media.should_recheck(state, {"processed": 12}))
+
     @patch("run_media_queue.process_item", return_value="processed")
     def test_scanning_then_work_then_complete(self, process):
         class Fake:
