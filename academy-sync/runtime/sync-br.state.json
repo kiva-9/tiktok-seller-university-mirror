@@ -342,10 +342,10 @@
     "fetchedAt": "2026-12-11T09:55:43.843035+00:00"
   },
   "BR|seller|policy|1102714779993872": {
-    "modified": 1794295472892,
-    "modifiedIso": "2026-11-10T07:24:31+00:00",
+    "modified": 1797320066856,
+    "modifiedIso": "2026-12-15T07:34:25+00:00",
     "title": "Regras detalhadas para danos",
-    "fetchedAt": "2026-12-11T09:55:45.015011+00:00"
+    "fetchedAt": "2026-12-15T10:27:55.766819+00:00"
   },
   "BR|seller|policy|4836025494996752": {
     "modified": 1785492688405,
@@ -2728,5 +2728,47 @@
     "modifiedIso": "2026-12-14T05:55:22+00:00",
     "title": "O chatbot agora é Assistência de IA: veja como configurar",
     "fetchedAt": "2026-12-14T17:22:52.615502+00:00"
+  },
+  "BR|seller|policy|3039191651075856": {
+    "modified": 1770711412708,
+    "modifiedIso": "2026-02-10T08:16:52+00:00",
+    "title": "Política de Negociação de Contas LATAM",
+    "fetchedAt": "2026-12-15T10:27:57.939600+00:00"
+  },
+  "BR|seller|policy|4263127323510529": {
+    "modified": 1773110133484,
+    "modifiedIso": "2026-03-10T02:35:33+00:00",
+    "title": "Março de 2026 | Anúncio sobre o ajuste das regras de cálculo da Pontuação de Desempenho da Loja (SPS)",
+    "fetchedAt": "2026-12-15T10:27:58.914194+00:00"
+  },
+  "BR|seller|feature|6979843766814465": {
+    "modified": 1761874770021,
+    "modifiedIso": "2025-10-31T01:39:30+00:00",
+    "title": "Como combinar pedidos de amostra",
+    "fetchedAt": "2026-12-15T10:28:01.812819+00:00"
+  },
+  "BR|seller|feature|5537577831827216": {
+    "modified": 1769199665690,
+    "modifiedIso": "2026-01-23T20:21:05+00:00",
+    "title": "Diretrizes de utilização do logotipo \"Disponível no TikTok Shop\"",
+    "fetchedAt": "2026-12-15T10:28:05.225525+00:00"
+  },
+  "BR|seller|feature|473502121838352": {
+    "modified": 1784354601522,
+    "modifiedIso": "2026-07-18T06:03:19+00:00",
+    "title": "Guia da ferramenta de IM | Como Lidar Com as Conversas com os Consumidores de Forma Mais Rápida e Conveniente?",
+    "fetchedAt": "2026-12-15T10:28:11.900586+00:00"
+  },
+  "BR|seller|feature|3519891236341505": {
+    "modified": 1775560142767,
+    "modifiedIso": "2026-04-01T05:02:09+00:00",
+    "title": "Verifique antes de publicar: guia da ferramenta de pré-verificação de vídeo",
+    "fetchedAt": "2026-12-15T10:28:12.923304+00:00"
+  },
+  "BR|creator|feature|5794825881339668": {
+    "modified": 1794431711209,
+    "modifiedIso": "2026-11-11T21:15:09+00:00",
+    "title": "Webinar - Tipos de Agência",
+    "fetchedAt": "2026-12-15T10:28:22.784143+00:00"
   }
 }

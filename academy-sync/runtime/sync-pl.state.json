@@ -948,10 +948,10 @@
     "modified": 1796904607227
   },
   "PL|seller|feature|4442172100462388": {
-    "modifiedIso": "2026-12-04T14:39:27+00:00",
+    "modified": 1797325436358,
+    "modifiedIso": "2026-12-15T09:03:54+00:00",
     "title": "Harmonogram wysyłek świątecznych i noworocznych dla Shipped via Platform (UE)",
-    "fetchedAt": "2026-12-11T09:41:43.295319+00:00",
-    "modified": 1796395169481
+    "fetchedAt": "2026-12-15T10:29:38.264440+00:00"
   },
   "PL|seller|feature|3852271298283280": {
     "modifiedIso": "2026-05-31T18:33:02+00:00",
@@ -2724,22 +2724,22 @@
     "modified": 1796293919269
   },
   "PL|creator|policy|4881080609326855": {
-    "modifiedIso": "2026-11-18T09:29:42+00:00",
+    "modified": 1797325373885,
+    "modifiedIso": "2026-12-15T09:02:53+00:00",
     "title": "Najlepsze praktyki dotyczące treści generowanych przez AI w branży artykułów domowych oraz FAQ",
-    "fetchedAt": "2026-12-11T09:49:52.900157+00:00",
-    "modified": 1794994183013
+    "fetchedAt": "2026-12-15T10:30:10.399856+00:00"
   },
   "PL|creator|policy|4913269240874759": {
-    "modifiedIso": "2026-11-17T12:51:31+00:00",
+    "modified": 1797325946065,
+    "modifiedIso": "2026-12-15T09:12:25+00:00",
     "title": "Najlepsze praktyki i FAQ dotyczące treści generowanych przez AI dla sprzętu gospodarstwa domowego",
-    "fetchedAt": "2026-12-11T09:49:54.315959+00:00",
-    "modified": 1794919892246
+    "fetchedAt": "2026-12-15T10:30:11.444422+00:00"
   },
   "PL|creator|policy|4910820574643976": {
-    "modifiedIso": "2026-11-17T12:56:19+00:00",
+    "modified": 1797327044309,
+    "modifiedIso": "2026-12-15T09:30:43+00:00",
     "title": "Najlepsze praktyki i FAQ dotyczące treści generowanych przez AI w kategorii artykułów kuchennych",
-    "fetchedAt": "2026-12-11T09:49:55.608781+00:00",
-    "modified": 1794920179817
+    "fetchedAt": "2026-12-15T10:30:12.464741+00:00"
   },
   "PL|creator|policy|4925141810726657": {
     "modifiedIso": "2026-11-17T13:03:49+00:00",
@@ -3308,5 +3308,29 @@
     "modifiedIso": "2026-12-14T09:28:57+00:00",
     "title": "Shopify 1P: Sprzedaż w Wielkiej Brytanii z Europy",
     "fetchedAt": "2026-12-14T17:24:15.581427+00:00"
+  },
+  "PL|seller|feature|235180106123016": {
+    "modified": 1797327645442,
+    "modifiedIso": "2026-12-15T09:40:44+00:00",
+    "title": "Nowości produktowe: najważniejsze informacje z listopada i grudnia",
+    "fetchedAt": "2026-12-15T10:29:35.642686+00:00"
+  },
+  "PL|seller|feature|6744699927594773": {
+    "modified": 1780059554362,
+    "modifiedIso": "2026-05-29T12:59:10+00:00",
+    "title": "Jak korzystać z reklam GMV Max",
+    "fetchedAt": "2026-12-15T10:29:53.783594+00:00"
+  },
+  "PL|seller|feature|3285273376278279": {
+    "modified": 1792400553892,
+    "modifiedIso": "2026-10-19T09:02:32+00:00",
+    "title": "Aktualizacja menu nawigacyjnego w Centrum sprzedawców TikTok Shop",
+    "fetchedAt": "2026-12-15T10:30:04.834258+00:00"
+  },
+  "PL|creator|feature|5337649662838548": {
+    "modified": 1780317173250,
+    "modifiedIso": "2026-06-01T12:32:50+00:00",
+    "title": "Sposób tworzenia filmów z zakupami",
+    "fetchedAt": "2026-12-15T10:30:18.137376+00:00"
   }
 }

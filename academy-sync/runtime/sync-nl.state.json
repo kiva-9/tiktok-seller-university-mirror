@@ -960,10 +960,10 @@
     "modified": 1796904607227
   },
   "NL|seller|feature|4442172100462388": {
-    "modifiedIso": "2026-12-04T14:39:27+00:00",
+    "modified": 1797325436358,
+    "modifiedIso": "2026-12-15T09:03:54+00:00",
     "title": "Verzendschema voor Kerst en Nieuwjaar via Shipped via Platform (EU)",
-    "fetchedAt": "2026-12-11T09:41:06.313736+00:00",
-    "modified": 1796395169481
+    "fetchedAt": "2026-12-15T10:28:36.452823+00:00"
   },
   "NL|seller|feature|3852271298283280": {
     "modifiedIso": "2026-05-31T18:33:02+00:00",
@@ -2700,22 +2700,22 @@
     "modified": 1796293919269
   },
   "NL|creator|policy|4881080609326855": {
-    "modifiedIso": "2026-11-18T09:29:42+00:00",
+    "modified": 1797325373885,
+    "modifiedIso": "2026-12-15T09:02:53+00:00",
     "title": "Huishoudelijke benodigdheden AI-gegenereerde inhoud: Best practices en FAQ",
-    "fetchedAt": "2026-12-11T09:50:31.547236+00:00",
-    "modified": 1794994183013
+    "fetchedAt": "2026-12-15T10:29:12.878596+00:00"
   },
   "NL|creator|policy|4913269240874759": {
-    "modifiedIso": "2026-11-17T12:51:31+00:00",
+    "modified": 1797325946065,
+    "modifiedIso": "2026-12-15T09:12:25+00:00",
     "title": "Best practices en FAQ voor AI-gegenereerde content over huishoudelijke apparaten",
-    "fetchedAt": "2026-12-11T09:50:32.874416+00:00",
-    "modified": 1794919892246
+    "fetchedAt": "2026-12-15T10:29:14.078795+00:00"
   },
   "NL|creator|policy|4910820574643976": {
-    "modifiedIso": "2026-11-17T12:56:19+00:00",
+    "modified": 1797327044309,
+    "modifiedIso": "2026-12-15T09:30:43+00:00",
     "title": "Kitchenware AI-gegenereerde content: Best practices en FAQ",
-    "fetchedAt": "2026-12-11T09:50:34.140651+00:00",
-    "modified": 1794920179817
+    "fetchedAt": "2026-12-15T10:29:17.770043+00:00"
   },
   "NL|creator|policy|4925141810726657": {
     "modifiedIso": "2026-11-17T13:03:49+00:00",
@@ -3310,5 +3310,29 @@
     "modifiedIso": "2026-12-14T09:28:57+00:00",
     "title": "Shopify 1P: Verkopen in het VK vanuit Europa",
     "fetchedAt": "2026-12-14T17:23:31.864165+00:00"
+  },
+  "NL|seller|feature|235180106123016": {
+    "modified": 1797327645442,
+    "modifiedIso": "2026-12-15T09:40:44+00:00",
+    "title": "Product Pulse: hoogtepunten van november en december",
+    "fetchedAt": "2026-12-15T10:28:34.226179+00:00"
+  },
+  "NL|seller|feature|6744699927594773": {
+    "modified": 1780059554362,
+    "modifiedIso": "2026-05-29T12:59:10+00:00",
+    "title": "Het gebruik van GMV Max-advertenties",
+    "fetchedAt": "2026-12-15T10:28:53.456521+00:00"
+  },
+  "NL|seller|feature|3285273376278279": {
+    "modified": 1792400553892,
+    "modifiedIso": "2026-10-19T09:02:32+00:00",
+    "title": "TikTok Shop Seller Center Navigation Update",
+    "fetchedAt": "2026-12-15T10:29:06.258345+00:00"
+  },
+  "NL|creator|feature|5337649662838548": {
+    "modified": 1780317173250,
+    "modifiedIso": "2026-06-01T12:32:50+00:00",
+    "title": "Commerciële video's maken",
+    "fetchedAt": "2026-12-15T10:29:23.521749+00:00"
   }
 }
