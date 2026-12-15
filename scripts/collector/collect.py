@@ -223,6 +223,7 @@ class Collector:
     def __init__(self, delay: float = 0.8, timeout: int = 30):
         self.excluded: dict[str, str] = {}
         self.seen: set[str] = set()
+        self.catalog: dict[str, list[dict[str, Any]]] = {}
         self.errors: list[str] = []
         self.delay = delay
         self.timeout = timeout
@@ -279,7 +280,13 @@ class Collector:
             time.sleep(min(8, 0.8 * 2 ** (attempt - 1)))
         return None
 
-    def category_leaves(self, market: str, role: str, content_type: str) -> list[dict[str, Any]]:
+    def directory(self, market: str, role: str, content_type: str) -> list[dict[str, Any]]:
+        """Keep the mixed order of folders and articles, including root articles.
+
+        A folder with only subfolders has no listing endpoint (13008001).
+        Use the full tree to identify article-bearing folders, then paginate
+        their lists for modification times and entries beyond the preview.
+        """
         config = MARKET_CONFIG[market]
         payload = self.get_json(
             f"https://{config['host']}/api/v1/seller/learning_center/contents/get",
@@ -287,30 +294,49 @@ class Collector:
                 market,
                 ROLES[role],
                 CONTENT_TYPES[content_type],
-                only_directory="true",
+                only_directory="false",
                 list_contents_number=3,
                 list_contents_limit=50,
             ),
         )
         contents = ((payload or {}).get("data") or {}).get("contents") or {}
-        leaves: list[dict[str, Any]] = []
+        groups: list[dict[str, Any]] = []
+        seen_nodes: set[str] = set()
+        prefix = f"{market}/{role}/{content_type}"
 
-        def walk(item: dict[str, Any], path: list[str]) -> None:
-            current = [*path, item.get("content_name") or ""]
-            children = item.get("sub_contents") or []
-            if children:
-                for child in children:
-                    walk(child, current)
-            elif item.get("content_id"):
-                leaves.append({"id": item["content_id"], "path": current})
-            else:
-                self.errors.append(f"{market}/{role}/{content_type}: invalid leaf {current}")
+        def walk(item: dict[str, Any], path: list[str]) -> dict[str, Any]:
+            key = str(item.get("content_id") or "")
+            name = normalize_inline(item.get("content_name") or "")
+            if not key.isdecimal() or key in seen_nodes or not name or len(path) > 12:
+                raise ValueError(f"invalid category {key}")
+            seen_nodes.add(key)
+            items: list[Any] = []
+            for child in item.get("sub_contents") or []:
+                if child.get("content_type") == 1:
+                    items.append(walk(child, [*path, normalize_inline(child.get("content_name") or "")]))
+                elif child.get("content_type") == 2 and child.get("content_id"):
+                    items.append(str(child["content_id"]))
+                else:
+                    raise ValueError(f"unexpected directory entry in {key}")
+            direct = [entry for entry in items if isinstance(entry, str)]
+            if direct or not items:
+                groups.append({"id": item["content_id"], "path": path, "items": items, "direct": direct})
+            return {"id": key, "name": name, "items": items}
 
-        for parent in contents.get("sub_contents") or []:
-            walk(parent, [])
-        if not leaves:
-            self.errors.append(f"{market}/{role}/{content_type}: directory missing or empty")
-        return leaves
+        try:
+            if not contents.get("sub_contents"):
+                raise ValueError("directory missing or empty")
+            root = walk(contents, [])
+        except (ValueError, AttributeError, TypeError) as error:
+            self.errors.append(f"{prefix}: {error}")
+            return []
+        self.catalog.setdefault(market, []).append({"role": role, "contentType": content_type, "root": root})
+        return groups
+
+    def category_leaves(self, market: str, role: str, content_type: str) -> list[dict[str, Any]]:
+        """The cursor reconciliation tool also needs direct parent listings."""
+        return [{"id": group["id"], "path": group["path"]}
+                for group in self.directory(market, role, content_type)]
 
     def list_articles(
         self, market: str, role: str, content_type: str, content_id: int
@@ -497,14 +523,16 @@ class Collector:
         self.errors.clear()
         self.seen.clear()
         self.excluded.clear()
+        self.catalog.clear()
         output_path.touch(exist_ok=True)
         failure_path = output_path.with_suffix(".failures.jsonl")
         written = 0
         with output_path.open("a", encoding="utf-8") as output:
             for market in markets:
+                captured: set[str] = set()
                 for role in ROLES:
                     for content_type in CONTENT_TYPES:
-                        leaves = self.category_leaves(market, role, content_type)
+                        leaves = self.directory(market, role, content_type)
                         print(
                             f"\n{market} / {role} / {content_type}: {len(leaves)} categories",
                             flush=True,
@@ -513,6 +541,12 @@ class Collector:
                             articles = self.list_articles(
                                 market, role, content_type, leaf["id"]
                             )
+                            listed = [str(article["learning_id"]) for article in articles]
+                            direct = set(leaf["direct"])
+                            if not direct.issubset(listed):
+                                self.errors.append(f"{market}/{role}/{content_type}/{leaf['id']}: incomplete listing")
+                            # Do not move folders when a listing is paginated.
+                            leaf["items"].extend(key for key in listed if key not in direct)
                             if mode == "sample" and not (
                                 role == "seller" and content_type == "policy"
                             ):
@@ -520,12 +554,14 @@ class Collector:
                             elif mode == "policy" and content_type != "policy":
                                 continue
                             print(
-                                f"  {leaf['path'][-1]}: {len(articles)} articles",
+                                f"  {' / '.join(leaf['path']) or '(root)'}: {len(articles)} articles",
                                 flush=True,
                             )
                             for article in articles:
                                 source_id = str(article.get("learning_id"))
                                 state_key = f"{market}|{role}|{content_type}|{source_id}"
+                                if source_id in captured:
+                                    continue
                                 modified = article.get("modify_time")
                                 modified_iso = iso_from_timestamp(modified)
                                 previous = state.get(state_key)
@@ -539,6 +575,7 @@ class Collector:
                                     )
                                 ):
                                     self.seen.add(source_id)
+                                    captured.add(source_id)
                                     continue
                                 try:
                                     record = self.detail(market, role, article, leaf["path"], content_type)
@@ -585,6 +622,7 @@ class Collector:
                                 )
                                 output.flush()
                                 self.seen.add(source_id)
+                                captured.add(source_id)
                                 state[state_key] = {
                                     "modified": modified,
                                     "modifiedIso": record["sourceModifiedAt"],
@@ -596,6 +634,9 @@ class Collector:
                                     encoding="utf-8",
                                 )
                                 written += 1
+                            # Foreign-only and empty pages never become navigation targets.
+                            leaf["items"][:] = [entry for entry in leaf["items"]
+                                               if not isinstance(entry, str) or entry in captured]
         return written
 
 

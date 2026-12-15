@@ -38,6 +38,9 @@ def sync_market(market: str, output_dir: Path, url: str, token: str, delay: floa
         collector.collect_sources([market], "all", seed, candidate)
         totals = upload(seed, url, token, batch_size=6)
         complete = not collector.errors and bool(collector.seen)
+        catalog = collector.catalog.get(market, [])
+        if complete and len(catalog) != 6:
+            raise RuntimeError(f"{market}: expected all six Academy directories")
         exclusions = list(collector.excluded.values())
         response = requests.post(
             f"{url.rstrip('/')}/api/v1/admin/sync",
@@ -46,14 +49,18 @@ def sync_market(market: str, output_dir: Path, url: str, token: str, delay: floa
                   "counts": {**totals, "captureErrors": len(collector.errors),
                              "outsideMarket": exclusions.count("outsideMarket"),
                              "emptyListing": exclusions.count("emptyListing")},
-                  "seenIds": sorted(collector.seen), "complete": complete},
+                  "seenIds": sorted(collector.seen), "complete": complete,
+                  **({"catalog": catalog} if complete else {})},
             timeout=90,
+            allow_redirects=False,
         )
         response.raise_for_status()
         result = response.json()
         if result.get("markets") != [market] or not isinstance(result.get("complete"), bool):
             raise RuntimeError(f"{market}: invalid manifest acknowledgement")
         missing = set(result.get("missingIds", []))
+        if complete and result.get("complete") and result.get("catalogStored") != len(catalog):
+            raise RuntimeError(f"{market}: directory snapshot was not acknowledged")
         if missing and candidate.exists():
             state = json.loads(candidate.read_text(encoding="utf-8"))
             state = {key: row for key, row in state.items() if key.split("|")[-1] not in missing}
@@ -62,7 +69,7 @@ def sync_market(market: str, output_dir: Path, url: str, token: str, delay: floa
             candidate.replace(cursor)
         if not complete or missing or result.get("complete") is not True:
             raise RuntimeError(f"{market}: incomplete capture, {len(missing)} missing records. {collector.errors[:8]}")
-        print(f"{market}: confirmed {len(collector.seen)} listed documents", flush=True)
+        print(f"{market}: confirmed {len(collector.seen)} listed documents, {len(catalog)} directories", flush=True)
 
 
 def embedding_request(url: str, headers: dict[str, str], limit: int) -> requests.Response:

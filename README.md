@@ -23,6 +23,22 @@ The workflow walks live official category and pagination endpoints, fetches only
 new or changed detail pages, validates Market / role / content-type / language,
 and posts evidence to the Site ingestion API.
 
+## Academy navigation
+
+Each full market scan sends six ordered Academy trees to the existing sync
+endpoint, covering both audiences and all three sections. A folder's `items`
+mixes child folders and article source IDs in the original order. The root
+and intermediate folders can contain articles, too. The collector paginates
+article lists, keeps additional paths to the same article, and excludes
+foreign-only listings and empty editor placeholders.
+
+An unchanged article can move between folders without another body download.
+The server checks that the union of article IDs matches the market manifest
+and saves all six trees in the same transaction as the listing status.
+Partial scans retain the previous trees. The collector checks for
+`catalogStored: 6` on a complete scan before advancing the cursor. Deploy
+the compatible Site before running this collector for the first time.
+
 Incremental cursors are stored under `academy-sync/runtime/sync-*.state.json`.
 Production runs stage NDJSON and cursor changes in a temporary directory.
 The durable cursor advances only after the server acknowledges ingestion and the
