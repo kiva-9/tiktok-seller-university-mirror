@@ -3332,5 +3332,23 @@
     "modifiedIso": "2026-06-01T12:32:50+00:00",
     "title": "Sposób tworzenia filmów z zakupami",
     "fetchedAt": "2026-12-15T10:30:18.137376+00:00"
+  },
+  "PL|seller|feature|1020894085498676": {
+    "modified": 1797508641300,
+    "modifiedIso": "2026-12-17T11:57:17+00:00",
+    "title": "Przewodnik logistyczny po aukcjach LIVE",
+    "fetchedAt": "2026-12-18T02:43:44.533944+00:00"
+  },
+  "PL|seller|feature|4578151335659284": {
+    "modified": 1773197180839,
+    "modifiedIso": "2026-03-11T02:46:20.839000+00:00",
+    "title": "Free Shipping Benefits Policy",
+    "fetchedAt": "2026-12-18T02:44:07.813882+00:00"
+  },
+  "PL|seller|feature|1075430010603265": {
+    "modified": 1797518288460,
+    "modifiedIso": "2026-12-17T14:38:06+00:00",
+    "title": "Compliance Centre: manage all your compliance tasks in one place",
+    "fetchedAt": "2026-12-18T02:44:09.231637+00:00"
   }
 }
