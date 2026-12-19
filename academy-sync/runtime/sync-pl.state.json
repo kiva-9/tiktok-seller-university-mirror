@@ -1158,10 +1158,10 @@
     "modified": 1782481249220
   },
   "PL|seller|feature|6300676378904341": {
-    "modifiedIso": "2026-11-03T05:54:26+00:00",
+    "modified": 1797613682566,
+    "modifiedIso": "2026-12-18T17:08:00+00:00",
     "title": "Karuzela (Zdjęcie z zakupami)",
-    "fetchedAt": "2026-12-11T09:42:54.630915+00:00",
-    "modified": 1793685268706
+    "fetchedAt": "2026-12-19T02:40:30.382544+00:00"
   },
   "PL|seller|feature|6374883693430548": {
     "modifiedIso": "2026-05-28T06:54:59+00:00",
@@ -3352,9 +3352,9 @@
     "fetchedAt": "2026-12-18T02:44:09.231637+00:00"
   },
   "PL|seller|policy|258082644428545": {
-    "modified": 1797579483528,
-    "modifiedIso": "2026-12-18T07:38:03+00:00",
+    "modified": 1797582781889,
+    "modifiedIso": "2026-12-18T08:33:01+00:00",
     "title": "Przewodnik po aukcjach na żywo",
-    "fetchedAt": "2026-12-18T08:13:30.174659+00:00"
+    "fetchedAt": "2026-12-19T02:40:16.720934+00:00"
   }
 }
