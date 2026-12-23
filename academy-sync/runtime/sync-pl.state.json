@@ -330,10 +330,10 @@
     "fetchedAt": "2026-12-22T03:53:37.907992+00:00"
   },
   "PL|seller|policy|748206502201108": {
-    "modified": 1797336415389,
-    "modifiedIso": "2026-12-15T12:06:55+00:00",
+    "modified": 1797955360836,
+    "modifiedIso": "2026-12-22T16:02:40+00:00",
     "title": "Polityka TikTok Shop UE dotycząca produktów objętych ograniczeniami",
-    "fetchedAt": "2026-12-15T21:40:36.472111+00:00"
+    "fetchedAt": "2026-12-23T03:39:35.366970+00:00"
   },
   "PL|seller|policy|748162920171285": {
     "modified": 1779268619042,
@@ -3362,5 +3362,11 @@
     "modifiedIso": "2026-12-16T22:06:47.142000+00:00",
     "title": "Managing Returns/Refunds on Seller Center App",
     "fetchedAt": "2026-12-22T03:54:07.853845+00:00"
+  },
+  "PL|seller|policy|2877407618238260": {
+    "modified": 1797952014923,
+    "modifiedIso": "2026-12-22T15:06:54+00:00",
+    "title": "Wymagania dotyczące aukcji LIVE",
+    "fetchedAt": "2026-12-23T03:39:38.434755+00:00"
   }
 }
