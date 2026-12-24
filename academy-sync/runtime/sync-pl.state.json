@@ -1,9 +1,9 @@
 {
   "PL|seller|policy|748313927550740": {
-    "modified": 1795169459665,
-    "modifiedIso": "2026-11-20T10:10:59+00:00",
-    "title": "✨Policy Pulse dla sprzedawców – wydanie specjalne z okazji Black Friday (listopad 2026 r.)✨",
-    "fetchedAt": "2026-12-11T09:54:22.454752+00:00"
+    "modified": 1798037909492,
+    "modifiedIso": "2026-12-23T14:58:29+00:00",
+    "title": "✨Policy Pulse dla sprzedawców (grudzień 2026)✨",
+    "fetchedAt": "2026-12-24T03:14:11.309200+00:00"
   },
   "PL|seller|policy|747939417114388": {
     "modified": 1789986286830,
@@ -630,10 +630,10 @@
     "fetchedAt": "2026-12-11T09:57:58.314548+00:00"
   },
   "PL|seller|policy|748064114280213": {
-    "modified": 1788863188834,
-    "modifiedIso": "2026-09-08T10:26:28+00:00",
-    "title": "Polityka anulowania zamówień, zwrotów i zwrotów środków dla klientów TikTok Shop EU",
-    "fetchedAt": "2026-12-11T09:57:59.560949+00:00"
+    "modified": 1798041606267,
+    "modifiedIso": "2026-12-23T16:00:05+00:00",
+    "title": "Polityka TikTok Shop UE dotycząca anulowania zamówień, zwrotów i zwrotów środków przez klientów",
+    "fetchedAt": "2026-12-24T03:14:15.600926+00:00"
   },
   "PL|seller|policy|747226834388757": {
     "modified": 1779207397321,
@@ -642,10 +642,10 @@
     "fetchedAt": "2026-12-11T09:58:00.788302+00:00"
   },
   "PL|seller|policy|738373762647828": {
-    "modified": 1792763784414,
-    "modifiedIso": "2026-10-23T13:56:24+00:00",
+    "modified": 1798041837671,
+    "modifiedIso": "2026-12-23T16:03:57+00:00",
     "title": "Przewodnik po zarządzaniu zwrotami towarów i pieniędzy oraz wymianami produktów",
-    "fetchedAt": "2026-12-11T09:58:01.994606+00:00"
+    "fetchedAt": "2026-12-24T03:14:16.824186+00:00"
   },
   "PL|seller|policy|747751001409301": {
     "modified": 1779205477799,
@@ -876,10 +876,10 @@
     "modified": 1795167971003
   },
   "PL|seller|feature|5748322939111169": {
-    "modifiedIso": "2026-09-10T14:07:35+00:00",
+    "modified": 1798020583852,
+    "modifiedIso": "2026-12-23T10:09:42+00:00",
     "title": "Wysyłka przez platformę: omówienie i sposób korzystania",
-    "fetchedAt": "2026-12-11T09:41:02.303735+00:00",
-    "modified": 1789049257427
+    "fetchedAt": "2026-12-24T03:14:24.016401+00:00"
   },
   "PL|seller|feature|6923305294907152": {
     "modifiedIso": "2026-11-20T09:05:55+00:00",
@@ -2478,10 +2478,10 @@
     "modified": 1794821561903
   },
   "PL|creator|policy|748335498725141": {
-    "modifiedIso": "2026-11-19T11:33:45+00:00",
-    "title": "✨Policy Pulse dla twórców – wydanie specjalne z okazji Black Friday (listopad 2026 r.)✨",
-    "fetchedAt": "2026-12-11T09:48:37.698293+00:00",
-    "modified": 1795088026039
+    "modified": 1798038207944,
+    "modifiedIso": "2026-12-23T15:03:27+00:00",
+    "title": "✨Policy Pulse dla twórców (grudzień 2026 r.)✨",
+    "fetchedAt": "2026-12-24T03:14:55.384117+00:00"
   },
   "PL|creator|policy|747894062696212": {
     "modifiedIso": "2026-09-03T10:58:41+00:00",
@@ -3364,9 +3364,9 @@
     "fetchedAt": "2026-12-22T03:54:07.853845+00:00"
   },
   "PL|seller|policy|2877407618238260": {
-    "modified": 1797952014923,
-    "modifiedIso": "2026-12-22T15:06:54+00:00",
+    "modified": 1798027556364,
+    "modifiedIso": "2026-12-23T12:05:56+00:00",
     "title": "Wymagania dotyczące aukcji LIVE",
-    "fetchedAt": "2026-12-23T03:39:38.434755+00:00"
+    "fetchedAt": "2026-12-24T03:14:18.689824+00:00"
   }
 }
