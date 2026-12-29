@@ -3368,5 +3368,17 @@
     "modifiedIso": "2026-12-23T12:05:56+00:00",
     "title": "Wymagania dotyczące aukcji LIVE",
     "fetchedAt": "2026-12-24T03:14:18.689824+00:00"
+  },
+  "PL|creator|policy|5271038770612020": {
+    "modified": 1798533598814,
+    "modifiedIso": "2026-12-29T08:39:58+00:00",
+    "title": "Zasady dotyczące tytoniu i nikotyny: przewodnik dla twórców",
+    "fetchedAt": "2026-12-29T09:32:12.919843+00:00"
+  },
+  "PL|creator|feature|2458829339346706": {
+    "modified": 1798533721590,
+    "modifiedIso": "2026-12-29T08:42:00+00:00",
+    "title": "Próbki wielu wariantów (SKU): zamawiaj więcej wariantów tego samego produktu",
+    "fetchedAt": "2026-12-29T09:32:15.680471+00:00"
   }
 }
