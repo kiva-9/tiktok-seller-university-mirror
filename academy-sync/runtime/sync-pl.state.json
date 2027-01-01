@@ -1254,10 +1254,10 @@
     "modified": 1781019843939
   },
   "PL|seller|feature|1743723416618774": {
-    "modifiedIso": "2026-09-29T18:32:11+00:00",
+    "modified": 1798459602945,
+    "modifiedIso": "2026-12-28T12:06:42.945000+00:00",
     "title": "Finanse | Obniżka opłaty platformy | Przewodnik po polityce",
-    "fetchedAt": "2026-12-11T09:43:23.152600+00:00",
-    "modified": 1790706732857
+    "fetchedAt": "2027-01-01T16:04:36.930019+00:00"
   },
   "PL|seller|feature|2902055900137224": {
     "modifiedIso": "2026-09-16T10:46:51+00:00",
@@ -3380,5 +3380,11 @@
     "modifiedIso": "2026-12-29T08:42:00+00:00",
     "title": "Próbki wielu wariantów (SKU): zamawiaj więcej wariantów tego samego produktu",
     "fetchedAt": "2026-12-29T09:32:15.680471+00:00"
+  },
+  "PL|seller|feature|7753849801180929": {
+    "modified": 1797458265602,
+    "modifiedIso": "2026-12-16T21:57:45.602000+00:00",
+    "title": "Manage Returns/Refunds",
+    "fetchedAt": "2027-01-01T16:03:22.678577+00:00"
   }
 }
